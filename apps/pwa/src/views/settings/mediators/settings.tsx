@@ -11,6 +11,7 @@ import {
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ROUTES } from '@/shared/config/routes';
 import {
+  Cake,
   CalendarDays,
   ChevronRight,
   Download,
@@ -30,7 +31,7 @@ import { FadeIn } from '@/shared/ui/fade-in';
 import * as db from '@/kernel/db';
 import { computeCycleHistory } from '@/entities/report';
 import { downloadBackup } from '@/shared/lib/download-backup';
-import { useExchangeRateStore } from '@/entities/exchange';
+import { ExchangeRateBadge, useExchangeRateStore } from '@/entities/exchange';
 import { shell } from '@/shared/lib/layout';
 
 export function Settings() {
@@ -50,13 +51,15 @@ export function Settings() {
       db.getAllRules(),
       db.getAllAssets(),
       db.getAllVacations(),
-    ]).then(([incomes, expenses, rules, assets, vacations]) => {
+      db.getAllBirthdays(),
+    ]).then(([incomes, expenses, rules, assets, vacations, birthdays]) => {
       const points = computeCycleHistory({
         incomes,
         expenses,
         rules,
         assets,
         vacations,
+        birthdays,
         today: new Date(),
         usdRubRate: rate,
         monthsBack: 6,
@@ -143,6 +146,13 @@ export function Settings() {
       color: 'bg-amber-50 text-amber-700'
     },
     {
+      to: ROUTES.settings.birthdays,
+      label: 'Дни рождения',
+      desc: 'Календарь и бюджет подарков',
+      icon: Cake,
+      color: 'bg-rose-50 text-rose-600'
+    },
+    {
       to: ROUTES.wishlist.index,
       label: 'Вишлист',
       desc: 'Хотелки и запланированные траты',
@@ -165,7 +175,12 @@ export function Settings() {
   return (
     <main className={`${shell} space-y-4`}>
       <FadeIn variant="fade">
-        <PageTitle title="Настройки" subtitle="Доходы, расходы, отпуск и правила распределения" />
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <PageTitle title="Настройки" subtitle="Доходы, расходы, отпуск и правила распределения" />
+          </div>
+          <ExchangeRateBadge compact className="mt-1 shrink-0" />
+        </div>
       </FadeIn>
 
       <FadeIn index={1}>

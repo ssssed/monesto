@@ -9,6 +9,7 @@ import {
 import { Link, useRouterState } from '@tanstack/react-router';
 import { ROUTES } from '@/shared/config/routes';
 import {
+  CalendarRange,
   ChevronRight,
   GitBranch,
   History,
@@ -26,6 +27,7 @@ import {
 } from 'react';
 
 import { PageTitle } from '@/shared/ui/page-header';
+import { Loader } from '@/shared/ui/loader';
 import {
   ReportCycleSwitcher,
   reportCycleKey,
@@ -41,7 +43,10 @@ import { PlannedExpenseConfirmSheet } from '../ui/planned-expense-confirm-sheet'
 import { PlannedPeriodEntryCard } from '../ui/planned-period-entry-card';
 import { PlannedPeriodSheet } from '../ui/planned-period-sheet';
 import { WishlistEntryCard } from '../ui/wishlist-entry-card';
-import { ExchangeRateBadge } from '@/entities/exchange';
+import {
+  PlanPeriodsSheet,
+  type PlanPeriodRow,
+} from '../ui/plan-periods-sheet';
 import { FadeIn } from '@/shared/ui/fade-in';
 import { BackupReminderBanner } from '../ui/backup-reminder-banner';
 import { SeasonalTipBanner } from '../ui/seasonal-tip-banner';
@@ -64,7 +69,7 @@ import { computeCycleHistory } from '@/entities/report';
 import {
   findPrimaryIncome,
   formatReportDate,
-  listReportCycles,
+  listReportCyclesAhead,
   scheduleDaysFromPrimary,
 } from '@/entities/report';
 import { resolveCarryIn } from '@/entities/report';
@@ -74,6 +79,7 @@ import {
 import { getSeasonalTips } from '../lib/tips';
 import type {
   Asset,
+  Birthday,
   DistributionRule,
   VacationPeriod,
   WishlistItem,
@@ -173,6 +179,7 @@ export function Home() {
     expenses: Awaited<ReturnType<typeof db.getAllExpenses>>;
     rules: DistributionRule[];
     vacations: VacationPeriod[];
+    birthdays: Birthday[];
     wishlistItems: WishlistItem[];
   } | null>(null);
   const cycleKey = useCycleSelectionStore((s) => s.cycleKey);
@@ -182,6 +189,7 @@ export function Home() {
   const [plannedExpenseTarget, setPlannedExpenseTarget] =
     useState<WishlistItem | null>(null);
   const [plannedPeriodOpen, setPlannedPeriodOpen] = useState(false);
+  const [planPeriodsOpen, setPlanPeriodsOpen] = useState(false);
   const [yearSummary, setYearSummary] = useState<YearSummary | null>(null);
   const [carryTick, setCarryTick] = useState(0);
   const [carryEditOpen, setCarryEditOpen] = useState(false);
@@ -203,16 +211,32 @@ export function Home() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   const reload = useCallback(async () => {
-    const [assets, incomes, expenses, rules, vacations, wishlistItems] =
-      await Promise.all([
-        db.getAllAssets(),
-        db.getAllIncomes(),
-        db.getAllExpenses(),
-        db.getAllRules(),
-        db.getAllVacations(),
-        db.getAllWishlistItems(),
-      ]);
-    setData({ assets, incomes, expenses, rules, vacations, wishlistItems });
+    const [
+      assets,
+      incomes,
+      expenses,
+      rules,
+      vacations,
+      birthdays,
+      wishlistItems,
+    ] = await Promise.all([
+      db.getAllAssets(),
+      db.getAllIncomes(),
+      db.getAllExpenses(),
+      db.getAllRules(),
+      db.getAllVacations(),
+      db.getAllBirthdays(),
+      db.getAllWishlistItems(),
+    ]);
+    setData({
+      assets,
+      incomes,
+      expenses,
+      rules,
+      vacations,
+      birthdays,
+      wishlistItems,
+    });
 
     setShowWishlistAnnouncement(!db.isWishlistAnnouncementSeenSync());
 
@@ -249,6 +273,7 @@ export function Home() {
       rules,
       assets,
       vacations,
+      birthdays,
       today: new Date(),
       usdRubRate: rate ?? 82,
       monthsBack: 6,
@@ -289,10 +314,11 @@ export function Home() {
   const cycles = useMemo(() => {
     if (!data) return [];
     const primary = findPrimaryIncome(data.incomes);
-    return listReportCycles(
+    return listReportCyclesAhead(
       new Date(),
       scheduleDaysFromPrimary(primary),
       vacationCtx,
+      6,
     );
   }, [data, vacationCtx]);
 
@@ -302,6 +328,18 @@ export function Home() {
     cycles[0] ??
     null;
   const selectedKey = selectedCycle ? reportCycleKey(selectedCycle) : '';
+
+  /** Старый переключатель показывает текущий и ближайший план; далёкий план из шторки заменяет «следующий». */
+  const switcherCycles = useMemo(() => {
+    const base = cycles.slice(0, 2);
+    if (
+      selectedCycle &&
+      !base.some((cycle) => reportCycleKey(cycle) === reportCycleKey(selectedCycle))
+    ) {
+      return base.length ? [base[0]!, selectedCycle] : [selectedCycle];
+    }
+    return base;
+  }, [cycles, selectedCycle]);
 
   useEffect(() => {
     if (
@@ -336,6 +374,7 @@ export function Home() {
       rules: data.rules,
       assets: data.assets,
       vacations: data.vacations,
+      birthdays: data.birthdays,
       usdRubRate: rate ?? 82,
       getOverride: db.getCarryoverOverrideSync,
       getRejectedIds: db.getRejectedRuleIdsSync,
@@ -351,6 +390,7 @@ export function Home() {
       rules: data.rules,
       assets: data.assets,
       vacations: data.vacations,
+      birthdays: data.birthdays,
       today: new Date(),
       cyclePaymentDay: selectedCycle.paymentDay,
       cycleNominalDate: selectedCycle.nominalDate,
@@ -367,6 +407,7 @@ export function Home() {
       rules: data.rules,
       assets: data.assets,
       vacations: data.vacations,
+      birthdays: data.birthdays,
       today: new Date(),
       cyclePaymentDay: selectedCycle.paymentDay,
       cycleNominalDate: selectedCycle.nominalDate,
@@ -374,6 +415,57 @@ export function Home() {
       carryInRub: 0,
     });
   }, [data, selectedCycle, rate]);
+
+  const planRows = useMemo<PlanPeriodRow[]>(() => {
+    if (!data) return [];
+    const primary = findPrimaryIncome(data.incomes);
+    const scheduleDays = scheduleDaysFromPrimary(primary);
+    const today = new Date();
+    const rows: PlanPeriodRow[] = [];
+    for (const cycle of cycles) {
+      const carry = resolveCarryIn({
+        today,
+        cycle,
+        scheduleDays,
+        vacationCtx,
+        incomes: data.incomes,
+        expenses: data.expenses,
+        rules: data.rules,
+        assets: data.assets,
+        vacations: data.vacations,
+        birthdays: data.birthdays,
+        usdRubRate: rate ?? 82,
+        getOverride: db.getCarryoverOverrideSync,
+        getRejectedIds: db.getRejectedRuleIdsSync,
+        trackingStartedAt,
+      });
+      const cycleReport = calculateReport({
+        incomes: data.incomes,
+        expenses: data.expenses,
+        rules: data.rules,
+        assets: data.assets,
+        vacations: data.vacations,
+        birthdays: data.birthdays,
+        today,
+        cyclePaymentDay: cycle.paymentDay,
+        cycleNominalDate: cycle.nominalDate,
+        usdRubRate: rate ?? 82,
+        carryInRub: carry.amountRub,
+      });
+      if (isReportError(cycleReport)) continue;
+      const rejected = db.getRejectedRuleIdsSync(cycleReport.cycleKey);
+      const allocated = cycleReport.allocations
+        .filter((item) => !rejected.includes(item.ruleId))
+        .reduce((sum, item) => sum + item.amountRub, 0);
+      rows.push({
+        cycle,
+        cycleKey: reportCycleKey(cycle),
+        report: cycleReport,
+        freeMoney: cycleReport.remainder - allocated,
+      });
+    }
+    return rows;
+  }, [data, cycles, vacationCtx, rate, carryTick, trackingStartedAt]);
 
   useEffect(() => {
     if (!selectedCycle || selectedCycle.isPreview || !carryIn) {
@@ -401,7 +493,11 @@ export function Home() {
   }, [report]);
 
   if (!data) {
-    return <main className={shell}>Считаем отчёт…</main>;
+    return (
+      <main className={`${shell} flex min-h-[70vh] items-center justify-center`}>
+        <Loader />
+      </main>
+    );
   }
 
   if (!cycles.length) {
@@ -420,7 +516,11 @@ export function Home() {
   }
 
   if (!report) {
-    return <main className={shell}>Считаем отчёт…</main>;
+    return (
+      <main className={`${shell} flex min-h-[70vh] items-center justify-center`}>
+        <Loader />
+      </main>
+    );
   }
 
   if (isReportError(report)) {
@@ -582,9 +682,16 @@ export function Home() {
   return (
     <main className={`${shell} space-y-4`}>
       <FadeIn variant="fade">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <p className="text-xl font-black tracking-[0.18em] text-blue-600">MONESTO</p>
-          <ExchangeRateBadge compact />
+          <button
+            type="button"
+            onClick={() => setPlanPeriodsOpen(true)}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+          >
+            <CalendarRange className="h-3.5 w-3.5 text-blue-600" />
+            План по периодам
+          </button>
         </div>
       </FadeIn>
 
@@ -602,7 +709,7 @@ export function Home() {
 
       <FadeIn index={1}>
         <ReportCycleSwitcher
-          cycles={cycles}
+          cycles={switcherCycles}
           selectedKey={selectedKey}
           onSelect={setCycleKey}
         />
@@ -795,6 +902,14 @@ export function Home() {
         onDone={() => {
           void reload();
         }}
+      />
+
+      <PlanPeriodsSheet
+        open={planPeriodsOpen}
+        onOpenChange={setPlanPeriodsOpen}
+        rows={planRows}
+        selectedKey={selectedKey}
+        onSelect={setCycleKey}
       />
 
       <PlannedExpenseConfirmSheet

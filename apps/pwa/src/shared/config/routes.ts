@@ -24,6 +24,7 @@ export const ROUTES = {
     income: '/settings/income',
     expenses: '/settings/expenses',
     vacation: '/settings/vacation',
+    birthdays: '/settings/birthdays',
     rules: {
       index: '/settings/rules',
       new: '/settings/rules/new',

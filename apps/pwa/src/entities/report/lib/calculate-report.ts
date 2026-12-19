@@ -12,6 +12,7 @@ import {
 } from './date-window';
 import type {
   Asset,
+  Birthday,
   DistributionRule,
   Expense,
   IncomeSource,
@@ -42,6 +43,7 @@ export function calculateReport(input: {
   /** Номинальная дата цикла (если цикл сдвинут из‑за отпуска). */
   cycleNominalDate?: Date;
   vacations?: VacationPeriod[];
+  birthdays?: Birthday[];
   carryInRub?: number;
 }): ReportResult | ReportError {
   const primary = findPrimaryIncome(input.incomes);
@@ -157,6 +159,7 @@ export function calculateReport(input: {
     cycle.expenseStart,
     cycle.expenseEndExclusive,
     usdRubRate,
+    input.birthdays ?? [],
   );
 
   const totalIncome = incomeLines.reduce((sum, line) => sum + line.amount, 0);

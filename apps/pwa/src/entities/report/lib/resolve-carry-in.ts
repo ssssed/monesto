@@ -7,6 +7,7 @@ import {
 } from './date-window';
 import type {
   Asset,
+  Birthday,
   DistributionRule,
   Expense,
   IncomeSource,
@@ -47,6 +48,7 @@ export function resolveCarryIn(input: {
   rules: DistributionRule[];
   assets: Asset[];
   vacations: VacationPeriod[];
+  birthdays?: Birthday[];
   usdRubRate: number;
   getOverride: (cycleKey: string) => number | null;
   getRejectedIds: (cycleKey: string) => number[];
@@ -87,6 +89,7 @@ export function resolveCarryIn(input: {
       rules: input.rules,
       assets: input.assets,
       vacations: input.vacations,
+      birthdays: input.birthdays,
       today: input.today,
       cyclePaymentDay: prev.paymentDay,
       cycleNominalDate: prev.nominalDate,

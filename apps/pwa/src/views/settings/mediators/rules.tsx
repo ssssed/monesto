@@ -34,17 +34,22 @@ export function Rules() {
   const rate = useExchangeRateStore((s) => s.usdRubRate) ?? 82;
 
   const load = useCallback(async () => {
-    const [rules, assets, incomes, expenses] = await Promise.all([
-      db.getAllRules(),
-      db.getAllAssets(),
-      db.getAllIncomes(),
-      db.getAllExpenses()
-    ]);
+    const [rules, assets, incomes, expenses, birthdays, vacations] =
+      await Promise.all([
+        db.getAllRules(),
+        db.getAllAssets(),
+        db.getAllIncomes(),
+        db.getAllExpenses(),
+        db.getAllBirthdays(),
+        db.getAllVacations(),
+      ]);
     const report = calculateReport({
       incomes,
       expenses,
       rules,
       assets,
+      birthdays,
+      vacations,
       today: new Date(),
       usdRubRate: rate
     });

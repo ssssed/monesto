@@ -9,7 +9,9 @@ import {
   paymentDaysFromTranches,
 } from './calculate-salary-payment';
 import { listVacationPayouts } from './vacation';
+import { expandBirthdaysToExpenseLines } from './birthdays';
 import type {
+  Birthday,
   Expense,
   IncomeSource,
   ReportExpenseLine,
@@ -412,16 +414,12 @@ export function findPreviousReportCycle(
   );
 }
 
-/**
- * Ровно два цикла — текущий и следующий (план).
- * Для нескольких дней графика (напр. 10 и 25) каждый день сам по себе
- * может считаться «наступившим» — здесь берём только последний
- * наступивший (текущий) и первый будущий (план), а не все дни разом.
- */
-export function listReportCycles(
+/** Текущий цикл и до futureCount будущих циклов-планов. */
+function listReportCyclesWithCount(
   today: Date,
-  scheduleDays?: SalaryPaymentDay[],
-  vacationCtx?: VacationReportContext,
+  scheduleDays: SalaryPaymentDay[] | undefined,
+  vacationCtx: VacationReportContext | undefined,
+  futureCount: number,
 ): ReportCycle[] {
   const days = sortedPaymentDays(scheduleDays);
   if (!days.length) return [];
@@ -461,15 +459,6 @@ export function listReportCycles(
 
   if (!current) return [];
 
-  const next = hasVacations
-    ? findNextNonEmptyPayment(today, current.nominalDate, days, vacationCtx!)
-    : resolveCycleForNominalDate(
-        today,
-        getNextSchedulePaymentDate(current.nominalDate, days),
-        days,
-        vacationCtx,
-      );
-
   const result: ReportCycle[] = [
     {
       ...current,
@@ -480,7 +469,21 @@ export function listReportCycles(
       ),
     },
   ];
-  if (next && next.nominalDate.getTime() !== current.nominalDate.getTime()) {
+
+  let cursor = current.nominalDate;
+  const targetCount = Math.max(0, futureCount);
+  let safety = 0;
+  while (result.length - 1 < targetCount && safety < 48) {
+    safety += 1;
+    const next = hasVacations
+      ? findNextNonEmptyPayment(today, cursor, days, vacationCtx!)
+      : resolveCycleForNominalDate(
+          today,
+          getNextSchedulePaymentDate(cursor, days),
+          days,
+          vacationCtx,
+        );
+    if (!next || next.nominalDate.getTime() === cursor.getTime()) break;
     result.push({
       ...next,
       expenseEndExclusive: resolveExpenseEndExclusive(
@@ -489,9 +492,37 @@ export function listReportCycles(
         vacationCtx,
       ),
     });
+    cursor = next.nominalDate;
   }
 
   return result.sort((a, b) => a.payoutDate.getTime() - b.payoutDate.getTime());
+}
+
+/**
+ * Ровно два цикла — текущий и следующий (план).
+ * Для нескольких дней графика (напр. 10 и 25) каждый день сам по себе
+ * может считаться «наступившим» — здесь берём только последний
+ * наступивший (текущий) и первый будущий (план), а не все дни разом.
+ */
+export function listReportCycles(
+  today: Date,
+  scheduleDays?: SalaryPaymentDay[],
+  vacationCtx?: VacationReportContext,
+): ReportCycle[] {
+  return listReportCyclesWithCount(today, scheduleDays, vacationCtx, 1);
+}
+
+/**
+ * Текущий цикл плюс несколько будущих циклов-планов — для горизонта
+ * планирования на главной.
+ */
+export function listReportCyclesAhead(
+  today: Date,
+  scheduleDays?: SalaryPaymentDay[],
+  vacationCtx?: VacationReportContext,
+  futureCount = 6,
+): ReportCycle[] {
+  return listReportCyclesWithCount(today, scheduleDays, vacationCtx, futureCount);
 }
 
 /** @deprecated используйте resolveReportWindow */
@@ -601,14 +632,25 @@ export function expandIncomeToLines(
 
     if (income.payment_day == null) continue;
 
+    // Регулярный доход с фиксированным днём относим к бюджетному окну цикла
+    // (от выплаты до следующей выплаты), а не к отрезку до даты выплаты —
+    // иначе доходы с другим числом месяца теряются в истории и в отчёте.
+    const fixedRangeStart = oneTimeRange ? oneTimeStart : windowStart;
     const cursor = startOfDay(
-      new Date(windowStart.getFullYear(), windowStart.getMonth(), 1),
+      new Date(fixedRangeStart.getFullYear(), fixedRangeStart.getMonth(), 1),
     );
-    while (cursor <= target) {
+    while (
+      oneTimeEndExclusive
+        ? cursor < oneTimeEndExclusive
+        : cursor <= target
+    ) {
       const paymentDate = startOfDay(
         new Date(cursor.getFullYear(), cursor.getMonth(), income.payment_day),
       );
-      if (paymentDate >= windowStart && paymentDate <= target) {
+      const inRange = oneTimeEndExclusive
+        ? paymentDate >= fixedRangeStart && paymentDate < oneTimeEndExclusive
+        : paymentDate >= fixedRangeStart && paymentDate <= target;
+      if (inRange) {
         const converted = toReportAmount(
           income.amount ?? 0,
           income.currency ?? 'rub',
@@ -640,6 +682,7 @@ export function expandExpensesToLines(
   expenseStart: Date,
   expenseEndExclusive: Date,
   usdRubRate = 82,
+  birthdays: Birthday[] = [],
 ): ReportExpenseLine[] {
   const lines: ReportExpenseLine[] = [];
   const rangeStart = startOfDay(expenseStart);
@@ -696,6 +739,10 @@ export function expandExpensesToLines(
       cursor.setMonth(cursor.getMonth() + 1);
     }
   }
+
+  lines.push(
+    ...expandBirthdaysToExpenseLines(birthdays, rangeStart, endExclusive),
+  );
 
   return lines;
 }

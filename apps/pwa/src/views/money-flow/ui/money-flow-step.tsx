@@ -46,7 +46,7 @@ import {
 } from '@/entities/report';
 import {
   findPrimaryIncome,
-  listReportCycles,
+  listReportCyclesAhead,
   parseDate,
   scheduleDaysFromPrimary,
 } from '@/entities/report';
@@ -1262,13 +1262,15 @@ export function MoneyFlowStep({
     }
     let cancelled = false;
     void (async () => {
-      const [incomes, expenses, rules, assets, vacations] = await Promise.all([
-        db.getAllIncomes(),
-        db.getAllExpenses(),
-        db.getAllRules(),
-        db.getAllAssets(),
-        db.getAllVacations(),
-      ]);
+      const [incomes, expenses, rules, assets, vacations, birthdays] =
+        await Promise.all([
+          db.getAllIncomes(),
+          db.getAllExpenses(),
+          db.getAllRules(),
+          db.getAllAssets(),
+          db.getAllVacations(),
+          db.getAllBirthdays(),
+        ]);
       const primary = findPrimaryIncome(incomes);
       const vacationCtx =
         primary?.income_kind === 'bimonthly_salary'
@@ -1280,7 +1282,7 @@ export function MoneyFlowStep({
           : undefined;
       const today = new Date();
       const scheduleDays = scheduleDaysFromPrimary(primary);
-      const cycles = listReportCycles(today, scheduleDays, vacationCtx);
+      const cycles = listReportCyclesAhead(today, scheduleDays, vacationCtx, 6);
       const selected =
         (cycleKey
           ? cycles.find((c) => reportCycleKey(c) === cycleKey)
@@ -1311,6 +1313,7 @@ export function MoneyFlowStep({
         rules,
         assets,
         vacations,
+        birthdays,
         usdRubRate,
         getOverride: db.getCarryoverOverrideSync,
         getRejectedIds: db.getRejectedRuleIdsSync,

@@ -61,7 +61,10 @@ export function RuleFormScreen({
       db.getAllRules(),
       db.getAllIncomes(),
       db.getAllExpenses(),
-    ]).then(([nextAssets, nextRules, incomes, expenses]) => {
+      db.getAllBirthdays(),
+      db.getAllVacations(),
+    ]).then(
+      ([nextAssets, nextRules, incomes, expenses, birthdays, vacations]) => {
       if (!rule && nextAssets.length === 0) {
         void navigate({ to: ROUTES.settings.rules.index, replace: true });
         return;
@@ -73,11 +76,14 @@ export function RuleFormScreen({
         expenses,
         rules: nextRules,
         assets: nextAssets,
+        birthdays,
+        vacations,
         today: new Date(),
         usdRubRate: rate,
       });
       setRemainder(isReportError(report) ? 100_000 : Math.max(report.remainder, 1));
-    });
+      },
+    );
   }, [rate, rule, navigate]);
 
   const selectedAsset = assets.find((a) => String(a.id) === target);

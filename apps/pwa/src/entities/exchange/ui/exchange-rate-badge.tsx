@@ -24,7 +24,7 @@ const BADGE_TONE = {
 } as const;
 
 /**
- * `badge` — pill on Home (always shows rate + source).
+ * `badge` — pill in Settings (always shows rate + source).
  * `inline` — plain rate on asset detail; note only for cache / fallback.
  */
 export function ExchangeRateBadge({

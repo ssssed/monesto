@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { PageHeader, PageTitle } from '@/shared/ui/page-header';
-import { FadeIn } from '@/shared/ui/fade-in';
 import * as db from '@/kernel/db';
 import { ROUTES } from '@/shared/config/routes';
 import {
   computeCycleHistory,
+  findPrimaryIncome,
+  scheduleDaysFromPrimary,
+  summarizeCycleHistory,
   type CycleHistoryPoint,
 } from '@/entities/report';
 import { formatRub } from '@/shared/lib/format';
@@ -13,54 +15,131 @@ import { useExchangeRateStore } from '@/entities/exchange';
 
 const nestedShell = 'mx-auto w-full px-5 pt-6 pb-10';
 
-function CycleHistoryRow({
-  point,
+const MONTHS_SHORT = [
+  'янв',
+  'фев',
+  'мар',
+  'апр',
+  'мая',
+  'июн',
+  'июл',
+  'авг',
+  'сен',
+  'окт',
+  'ноя',
+  'дек',
+];
+
+const COLORS = {
+  paper: '#ffffff',
+  ink: '#0f172a',
+  muted: '#94a3b8',
+  rule: '#e2e8f0',
+  income: 'var(--color-income)',
+  expense: 'var(--color-expense)',
+};
+
+function compactRub(value: number): string {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)} млн`;
+  if (value >= 1_000) return `${Math.round(value / 1_000)} тыс.`;
+  return String(Math.round(value));
+}
+
+function pointXLabel(point: CycleHistoryPoint): string {
+  return `${point.nominalDate.getDate()} ${MONTHS_SHORT[point.nominalDate.getMonth()]}`;
+}
+
+function HistoryChart({
+  points,
+  selectedKey,
+  onSelect,
   maxValue,
 }: {
-  point: CycleHistoryPoint;
+  points: CycleHistoryPoint[];
+  selectedKey: string;
+  onSelect: (key: string) => void;
   maxValue: number;
 }) {
-  const incomeWidth = maxValue > 0 ? Math.max(2, (point.totalIncome / maxValue) * 100) : 0;
-  const expenseWidth = maxValue > 0 ? Math.max(2, (point.totalExpenses / maxValue) * 100) : 0;
-  const positive = point.remainder >= 0;
+  const safeMax = maxValue > 0 ? maxValue : 1;
 
   return (
-    <div className="rounded-2xl bg-white px-4 py-3.5 ring-1 ring-slate-100">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-slate-900">{point.label}</p>
-        <p
-          className={
-            positive
-              ? 'text-xs font-semibold tabular-nums text-emerald-600'
-              : 'text-xs font-semibold tabular-nums text-rose-600'
-          }
-        >
-          {positive ? '+' : ''}
-          {formatRub(point.remainder)}
-        </p>
-      </div>
-      <div className="mt-2.5 space-y-1.5">
-        <div className="flex items-center gap-2">
-          <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100">
-            <div
-              className="h-full rounded-full bg-[var(--color-income)]"
-              style={{ width: `${incomeWidth}%` }}
-            />
-          </div>
-          <p className="w-24 shrink-0 text-right text-[11px] tabular-nums text-slate-500">
-            {formatRub(point.totalIncome)}
-          </p>
+    <div className="overflow-x-auto">
+      <div className="flex min-w-max gap-1.5 pr-1">
+        <div className="sticky left-0 z-[2] flex w-11 shrink-0 flex-col justify-between bg-white pb-6 pt-0.5 text-right text-[10px] tabular-nums text-slate-400">
+          <span>{compactRub(safeMax)}</span>
+          <span>{compactRub(safeMax / 2)}</span>
+          <span>0</span>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100">
-            <div
-              className="h-full rounded-full bg-[var(--color-expense)]"
-              style={{ width: `${expenseWidth}%` }}
-            />
+
+        <div className="relative flex flex-1 items-stretch">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 h-[176px]"
+          >
+            <div className="absolute inset-x-0 top-0 border-t border-slate-200" />
+            <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-slate-200/80" />
+            <div className="absolute inset-x-0 bottom-0 border-t border-slate-300" />
           </div>
-          <p className="w-24 shrink-0 text-right text-[11px] tabular-nums text-slate-500">
-            {formatRub(point.totalExpenses)}
-          </p>
+
+          {points.map((point) => {
+            const active = point.cycleKey === selectedKey;
+            const incomeHeight = Math.max(
+              point.totalIncome > 0 ? 3 : 0,
+              (point.totalIncome / safeMax) * 176,
+            );
+            const expenseHeight = Math.max(
+              point.totalExpenses > 0 ? 3 : 0,
+              (point.totalExpenses / safeMax) * 176,
+            );
+
+            return (
+              <button
+                key={point.cycleKey}
+                type="button"
+                onClick={() => onSelect(point.cycleKey)}
+                aria-label={`${point.label}: доход ${formatRub(point.totalIncome)}, расход ${formatRub(point.totalExpenses)}`}
+                aria-pressed={active}
+                className="group relative flex w-[52px] shrink-0 flex-col items-center outline-none"
+              >
+                <div
+                  className={[
+                    'relative flex h-[176px] w-full items-end justify-center gap-[3px] px-1 pb-[2px] transition-colors',
+                    active ? 'bg-slate-900/[0.045]' : 'group-hover:bg-slate-900/[0.025]',
+                  ].join(' ')}
+                >
+                  <span
+                    className="w-[13px] rounded-t-[2px] transition-opacity"
+                    style={{
+                      height: `${incomeHeight}px`,
+                      backgroundColor: COLORS.income,
+                      opacity: active ? 1 : 0.72,
+                    }}
+                  />
+                  <span
+                    className="w-[13px] rounded-t-[2px] transition-opacity"
+                    style={{
+                      height: `${expenseHeight}px`,
+                      backgroundColor: COLORS.expense,
+                      opacity: active ? 1 : 0.72,
+                    }}
+                  />
+                  {active ? (
+                    <span className="absolute inset-x-1.5 bottom-0 h-[2px] bg-slate-900" />
+                  ) : null}
+                </div>
+                <span
+                  className={[
+                    'mt-1.5 pb-0.5 text-[10px] leading-none tabular-nums',
+                    active
+                      ? 'font-semibold text-slate-900'
+                      : 'text-slate-400',
+                  ].join(' ')}
+                >
+                  {pointXLabel(point)}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>
@@ -69,7 +148,11 @@ function CycleHistoryRow({
 
 export function CycleHistory() {
   const rate = useExchangeRateStore((s) => s.usdRubRate) ?? 82;
-  const [points, setPoints] = useState<CycleHistoryPoint[] | null>(null);
+  const [state, setState] = useState<{
+    points: CycleHistoryPoint[];
+    cyclesPerMonth: number;
+  } | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
   useEffect(() => {
     void Promise.all([
@@ -78,24 +161,37 @@ export function CycleHistory() {
       db.getAllRules(),
       db.getAllAssets(),
       db.getAllVacations(),
-    ]).then(([incomes, expenses, rules, assets, vacations]) => {
-      setPoints(
-        computeCycleHistory({
-          incomes,
-          expenses,
-          rules,
-          assets,
-          vacations,
-          today: new Date(),
-          usdRubRate: rate,
-          monthsBack: 6,
-          trackingStartedAt: db.getTrackingStartedAtSync(),
-        }),
+      db.getAllBirthdays(),
+    ]).then(([incomes, expenses, rules, assets, vacations, birthdays]) => {
+      const points = computeCycleHistory({
+        incomes,
+        expenses,
+        rules,
+        assets,
+        vacations,
+        birthdays,
+        today: new Date(),
+        usdRubRate: rate,
+        monthsBack: 6,
+        trackingStartedAt: db.getTrackingStartedAtSync(),
+      });
+      const primary = findPrimaryIncome(incomes);
+      const cyclesPerMonth = Math.max(
+        1,
+        scheduleDaysFromPrimary(primary).length,
       );
+      setState({ points, cyclesPerMonth });
+      setSelectedKey(points[points.length - 1]?.cycleKey ?? null);
     });
   }, [rate]);
 
-  if (!points) {
+  const summary = useMemo(
+    () =>
+      state ? summarizeCycleHistory(state.points, state.cyclesPerMonth) : null,
+    [state],
+  );
+
+  if (!state || !summary) {
     return (
       <main className={nestedShell}>
         <PageHeader title="История циклов" backTo={ROUTES.home} />
@@ -104,23 +200,22 @@ export function CycleHistory() {
     );
   }
 
+  const points = state.points;
+  const selected =
+    points.find((point) => point.cycleKey === selectedKey) ??
+    points[points.length - 1] ??
+    null;
   const maxValue = points.reduce(
     (max, p) => Math.max(max, p.totalIncome, p.totalExpenses),
     0,
   );
-  const avgIncome = points.length
-    ? points.reduce((sum, p) => sum + p.totalIncome, 0) / points.length
-    : 0;
-  const avgExpenses = points.length
-    ? points.reduce((sum, p) => sum + p.totalExpenses, 0) / points.length
-    : 0;
 
   return (
-    <main className={`${nestedShell} space-y-4`}>
-      <PageHeader title="История циклов" backTo="/" />
+    <main className={`${nestedShell} space-y-5`}>
+      <PageHeader title="История циклов" backTo={ROUTES.home} />
       <PageTitle
         title="Доходы и расходы по циклам"
-        subtitle="За последние полгода, по уже наступившим циклам"
+        subtitle="Последние полгода — по уже наступившим выплатам"
       />
 
       {points.length === 0 ? (
@@ -132,34 +227,111 @@ export function CycleHistory() {
         </div>
       ) : (
         <>
-          <FadeIn variant="fade">
-            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-slate-200/70 ring-1 ring-slate-200/80">
-              <div className="bg-white px-4 py-4">
-                <p className="text-[11px] font-medium text-slate-400">
-                  Средний доход
-                </p>
-                <p className="mt-1 text-lg font-bold tracking-tight text-[var(--color-income)]">
-                  {formatRub(avgIncome)}
+          <section className="rounded-2xl bg-white px-4 pb-4 pt-4 shadow-sm ring-1 ring-slate-100">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[12px] text-slate-500">Выбранный цикл</p>
+                <p className="mt-0.5 text-[17px] font-bold text-slate-900">
+                  {selected ? pointXLabel(selected) : '—'}
                 </p>
               </div>
-              <div className="bg-white px-4 py-4">
-                <p className="text-[11px] font-medium text-slate-400">
-                  Средний расход
-                </p>
-                <p className="mt-1 text-lg font-bold tracking-tight text-[var(--color-expense)]">
-                  {formatRub(avgExpenses)}
-                </p>
+              <div className="flex items-center gap-3 pt-1 text-[11px] text-slate-500">
+                <span className="flex items-center gap-1.5">
+                  <i
+                    className="inline-block h-2 w-2 rounded-full"
+                    style={{ backgroundColor: COLORS.income }}
+                  />
+                  доход
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <i
+                    className="inline-block h-2 w-2 rounded-full"
+                    style={{ backgroundColor: COLORS.expense }}
+                  />
+                  расход
+                </span>
               </div>
             </div>
-          </FadeIn>
 
-          <div className="space-y-2.5">
-            {[...points].reverse().map((point, i) => (
-              <FadeIn key={point.cycleKey} index={i} baseDelay={40} step={35}>
-                <CycleHistoryRow point={point} maxValue={maxValue} />
-              </FadeIn>
-            ))}
-          </div>
+            <div className="mt-4">
+              <HistoryChart
+                points={points}
+                selectedKey={selected?.cycleKey ?? ''}
+                onSelect={setSelectedKey}
+                maxValue={maxValue}
+              />
+            </div>
+
+            {selected ? (
+              <div className="mt-3 grid grid-cols-3 gap-px overflow-hidden border-t border-slate-200 bg-slate-200">
+                <div className="bg-white pt-3">
+                  <p className="text-[11px] text-slate-500">Доход</p>
+                  <p
+                    className="mt-0.5 text-[15px] font-bold tabular-nums"
+                    style={{ color: COLORS.income }}
+                  >
+                    {formatRub(selected.totalIncome)}
+                  </p>
+                </div>
+                <div className="bg-white pl-3 pt-3">
+                  <p className="text-[11px] text-slate-500">Расход</p>
+                  <p
+                    className="mt-0.5 text-[15px] font-bold tabular-nums"
+                    style={{ color: COLORS.expense }}
+                  >
+                    {formatRub(selected.totalExpenses)}
+                  </p>
+                </div>
+                <div className="bg-white pl-3 pt-3">
+                  <p className="text-[11px] text-slate-500">Остаток</p>
+                  <p
+                    className={[
+                      'mt-0.5 text-[15px] font-bold tabular-nums',
+                      selected.remainder >= 0
+                        ? 'text-slate-900'
+                        : 'text-rose-700',
+                    ].join(' ')}
+                  >
+                    {selected.remainder >= 0 ? '+' : ''}
+                    {formatRub(selected.remainder)}
+                  </p>
+                </div>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-100">
+            <div className="grid grid-cols-2 divide-x divide-slate-100">
+            <div className="px-4 py-4">
+              <p className="text-[12px] text-slate-500">Средний доход в месяц</p>
+              <p
+                className="mt-1 text-[20px] font-bold leading-tight tracking-tight tabular-nums"
+                style={{ color: COLORS.income }}
+              >
+                {formatRub(summary.monthlyIncome)}
+              </p>
+              <p className="mt-1 text-[11px] leading-snug text-slate-400">
+                {summary.cyclesPerMonth > 1
+                  ? `по ${summary.cyclesCount} циклам, ${summary.cyclesPerMonth} выплаты в месяц`
+                  : `по ${summary.cyclesCount} циклам`}
+              </p>
+            </div>
+            <div className="px-4 py-4">
+              <p className="text-[12px] text-slate-500">Средний расход в месяц</p>
+              <p
+                className="mt-1 text-[20px] font-bold leading-tight tracking-tight tabular-nums"
+                style={{ color: COLORS.expense }}
+              >
+                {formatRub(summary.monthlyExpenses)}
+              </p>
+              <p className="mt-1 text-[11px] leading-snug text-slate-400">
+                {summary.cyclesPerMonth > 1
+                  ? 'расходы приведены к месяцу'
+                  : 'по всем циклам окна'}
+              </p>
+            </div>
+            </div>
+          </section>
         </>
       )}
     </main>

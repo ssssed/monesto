@@ -95,7 +95,8 @@ function periodWord(n: number): string {
 
 export function Vacation() {
   const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
+  const currentYear = now.getFullYear();
+  const [year, setYear] = useState(currentYear);
   const [month, setMonth] = useState(now.getMonth());
   const [periods, setPeriods] = useState<DraftPeriod[] | null>(null);
   const [rangeStart, setRangeStart] = useState<string | null>(null);
@@ -104,6 +105,7 @@ export function Vacation() {
   const [justAddedKey, setJustAddedKey] = useState<string | null>(null);
   const persistReady = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
+  const yearStripRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     void Promise.all([db.getAllVacations(), db.getAllIncomes()]).then(
@@ -147,6 +149,43 @@ export function Vacation() {
     );
   }, [periods, year]);
 
+  const availableYears = useMemo(() => {
+    const periodYears = (periods ?? []).flatMap((p) => [
+      parseIsoDate(p.start_date).getFullYear(),
+      parseIsoDate(p.end_date).getFullYear(),
+    ]);
+    const min = Math.min(currentYear - 5, ...periodYears);
+    const max = Math.max(currentYear + 5, ...periodYears);
+    const years: number[] = [];
+    for (let y = min; y <= max; y += 1) years.push(y);
+    return years;
+  }, [periods, currentYear]);
+
+  const periodsCountByYear = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const p of periods ?? []) {
+      const from = parseIsoDate(p.start_date).getFullYear();
+      const to = parseIsoDate(p.end_date).getFullYear();
+      for (let y = from; y <= to; y += 1) {
+        map.set(y, (map.get(y) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [periods]);
+
+  useEffect(() => {
+    const strip = yearStripRef.current;
+    const active = strip?.querySelector<HTMLElement>('[data-active-year="true"]');
+    active?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'nearest',
+      inline: 'center',
+    });
+  }, [year]);
+
+  const isPastYear = year < currentYear;
+  const isFutureYear = year > currentYear;
+
   const totalDays = useMemo(
     () => yearPeriods.reduce((n, p) => n + periodDays(p), 0),
     [yearPeriods],
@@ -156,6 +195,12 @@ export function Vacation() {
     const d = new Date(year, month + delta, 1);
     setYear(d.getFullYear());
     setMonth(d.getMonth());
+  };
+
+  const selectYear = (nextYear: number) => {
+    setYear(nextYear);
+    setMonth(nextYear === currentYear ? now.getMonth() : 0);
+    setRangeStart(null);
   };
 
   const removePeriod = (indexInYear: number) => {
@@ -172,7 +217,7 @@ export function Vacation() {
   };
 
   const onDayClick = (date: Date) => {
-    if (!periods) return;
+    if (!periods || isPastYear) return;
     const iso = toIsoDate(date);
 
     if (!rangeStart) {
@@ -219,33 +264,83 @@ export function Vacation() {
 
         <div className={formScroll}>
           <FadeIn>
+            <div className="border-b border-stone-200 pb-3">
+              <div className="mb-2 flex items-baseline justify-between gap-3">
+                <p className="text-[13px] font-semibold text-stone-800">Год</p>
+                <p className="text-[11px] text-stone-400">
+                  {isPastYear
+                    ? 'история'
+                    : isFutureYear
+                      ? 'планирование'
+                      : 'текущий год'}
+                </p>
+              </div>
+              <div
+                ref={yearStripRef}
+                className="-mx-5 flex gap-1 overflow-x-auto px-5 pb-0.5"
+              >
+                {availableYears.map((itemYear) => {
+                  const active = itemYear === year;
+                  const count = periodsCountByYear.get(itemYear) ?? 0;
+                  return (
+                    <button
+                      key={itemYear}
+                      type="button"
+                      data-active-year={active ? 'true' : 'false'}
+                      onClick={() => selectYear(itemYear)}
+                      className={[
+                        'relative shrink-0 rounded-lg px-3 py-2 text-center transition-colors',
+                        active
+                          ? 'bg-stone-900 text-white'
+                          : itemYear < currentYear
+                            ? 'text-stone-400 hover:bg-stone-100'
+                            : 'text-stone-700 hover:bg-stone-100',
+                      ].join(' ')}
+                    >
+                      <span className="block text-[15px] font-semibold tabular-nums leading-none">
+                        {itemYear}
+                      </span>
+                      <span
+                        className={[
+                          'mt-1.5 block h-1 w-1 rounded-full mx-auto',
+                          count > 0
+                            ? active
+                              ? 'bg-amber-300'
+                              : 'bg-amber-500'
+                            : 'bg-transparent',
+                        ].join(' ')}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </FadeIn>
+
+          <FadeIn index={1}>
             <div className="grid grid-cols-2 gap-3">
-              <Card className="overflow-hidden border-slate-100 p-0 shadow-sm">
-                <div className="bg-gradient-to-br from-amber-50 via-white to-orange-50/50 px-3.5 py-3.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-700/70">
-                    1 день отпуска
-                  </p>
-                  <p className="mt-1.5 text-xl font-bold tabular-nums tracking-tight text-slate-900">
+              <Card className="overflow-hidden border-stone-200/90 p-0 shadow-none">
+                <div className="bg-[#FFFCF7] px-3.5 py-3.5">
+                  <p className="text-[11px] text-stone-500">1 день отпуска</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums tracking-tight text-stone-900">
                     {monthlyAmount > 0 ? formatRub(Math.round(dayRate)) : '—'}
                   </p>
-                  <p className="mt-1 text-[10px] leading-snug text-slate-400">
+                  <p className="mt-1 text-[10px] leading-snug text-stone-400">
                     оклад ÷ {avgDays.toFixed(1)} р.д.
                   </p>
                 </div>
               </Card>
 
-              <Card className="overflow-hidden border-slate-100 p-0 shadow-sm">
-                <div className="bg-gradient-to-br from-sky-50 via-white to-blue-50/60 px-3.5 py-3.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-sky-700/70">
-                    Выбрано дней
-                  </p>
-                  <p className="mt-1.5 text-xl font-bold tabular-nums tracking-tight text-slate-900">
+              <Card className="overflow-hidden border-stone-200/90 p-0 shadow-none">
+                <div className="bg-[#FFFCF7] px-3.5 py-3.5">
+                  <p className="text-[11px] text-stone-500">Выбрано дней</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums tracking-tight text-stone-900">
                     {totalDays}
-                    <span className="ml-1 text-sm font-semibold text-slate-400">
+                    <span className="ml-1 text-sm font-semibold text-stone-400">
                       дн.
                     </span>
                   </p>
-                  <p className="mt-1 text-[10px] leading-snug text-slate-400">
+                  <p className="mt-1 text-[10px] leading-snug text-stone-400">
                     {yearPeriods.length
                       ? `${yearPeriods.length} ${periodWord(yearPeriods.length)} · ${year}`
                       : `пока пусто · ${year}`}
@@ -255,8 +350,8 @@ export function Vacation() {
             </div>
           </FadeIn>
 
-          <FadeIn index={1}>
-            <Card className="border-slate-100 p-4 shadow-sm">
+          <FadeIn index={2}>
+            <Card className="border-stone-200/90 bg-[#FFFCF7] p-4 shadow-none">
               <div className="mb-3 flex items-center justify-between">
                 <button
                   type="button"
@@ -270,10 +365,12 @@ export function Vacation() {
                   <p className="text-[15px] font-bold text-slate-900">
                     {MONTHS[month]} {year}
                   </p>
-                  <p className="text-[11px] text-slate-400">
-                    {rangeStart
-                      ? 'Выберите конец периода'
-                      : 'Нажмите начало, затем конец'}
+                  <p className="text-[11px] text-stone-400">
+                    {isPastYear
+                      ? 'Прошлый год — только история'
+                      : rangeStart
+                        ? 'Выберите конец периода'
+                        : 'Нажмите начало, затем конец'}
                   </p>
                 </div>
                 <button
@@ -311,16 +408,17 @@ export function Vacation() {
                     <button
                       key={iso}
                       type="button"
+                      disabled={isPastYear}
                       onClick={() => onDayClick(date)}
                       className={[
-                        'aspect-square rounded-xl text-sm font-semibold transition-all duration-150',
+                        'aspect-square rounded-lg text-sm font-semibold transition-colors duration-150 disabled:cursor-default',
                         inVacation
-                          ? 'bg-[var(--color-primary)]/12 text-[var(--color-primary)] ring-1 ring-[var(--color-primary)]/20'
+                          ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-200'
                           : isStart
-                            ? 'bg-[var(--color-accent)] text-[var(--color-accent-foreground)] ring-2 ring-[var(--color-primary)]/40'
+                            ? 'bg-stone-900 text-white ring-2 ring-amber-300'
                             : isWeekend
-                              ? 'text-slate-400 hover:bg-slate-50'
-                              : 'text-slate-800 hover:bg-slate-50',
+                              ? 'text-stone-400 hover:bg-stone-100 disabled:hover:bg-transparent'
+                              : 'text-stone-800 hover:bg-stone-100 disabled:hover:bg-transparent',
                       ].join(' ')}
                     >
                       {date.getDate()}
@@ -343,11 +441,17 @@ export function Vacation() {
 
           <div ref={listRef} className="space-y-2">
             <div className="flex items-center justify-between gap-2 px-0.5">
-              <p className="text-sm font-semibold text-slate-900">
-                Периоды {year}
+              <p className="text-sm font-semibold text-stone-900">
+                {isPastYear
+                  ? `История · ${year}`
+                  : isFutureYear
+                    ? `План · ${year}`
+                    : `Периоды ${year}`}
               </p>
               {yearPeriods.length ? (
-                <p className="text-[11px] text-slate-400">свайп влево — удалить</p>
+                <p className="text-[11px] text-stone-400">
+                  {isPastYear ? 'архив' : 'свайп влево — удалить'}
+                </p>
               ) : null}
             </div>
 
@@ -356,16 +460,19 @@ export function Vacation() {
                 key="empty"
                 className="animate-in fade-in-0 zoom-in-95 duration-300 ease-out"
               >
-                <Card className="border-dashed border-slate-200 bg-white/60 p-5 text-center shadow-none">
+                <Card className="border-dashed border-stone-300 bg-[#FFFCF7] p-5 text-center shadow-none">
                   <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
                     <Plus className="h-5 w-5" />
                   </div>
-                  <p className="text-sm font-medium text-slate-700">
-                    Выберите даты в календаре
+                  <p className="text-sm font-medium text-stone-700">
+                    {isPastYear
+                      ? 'За этот год отпусков не было'
+                      : 'Выберите даты в календаре'}
                   </p>
-                  <p className="mt-1 text-xs leading-snug text-slate-400">
-                    Зарплата за дни отпуска не дублируется — отпускные приходят
-                    заранее
+                  <p className="mt-1 text-xs leading-snug text-stone-400">
+                    {isPastYear
+                      ? 'Выберите другой год выше, чтобы посмотреть историю или запланировать отпуск'
+                      : 'Зарплата за дни отпуска не дублируется — отпускные приходят заранее'}
                   </p>
                 </Card>
               </div>
@@ -402,9 +509,10 @@ export function Vacation() {
                     >
                       <SwipeToDelete
                         borderRadius={16}
+                        enabled={!isPastYear}
                         onDelete={() => removePeriod(index)}
                       >
-                        <Card className="border-0 p-4 shadow-none">
+                        <Card className="border-0 bg-[#FFFCF7] p-4 shadow-none ring-1 ring-stone-200/80">
                           <div className="flex items-start gap-3">
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-sm font-bold text-amber-700">
                               {periodDays(period)}

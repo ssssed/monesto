@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { computeCycleHistory } from './compute-cycle-history';
+import {
+  computeCycleHistory,
+  summarizeCycleHistory,
+} from './compute-cycle-history';
+import { listReportCyclesAhead } from './date-window';
 import type { Expense, IncomeSource } from '@/kernel/types';
 
 const primary: IncomeSource = {
@@ -122,6 +126,65 @@ describe('computeCycleHistory', () => {
       trackingStartedAt: new Date(2020, 0, 1),
     });
     expect(withOldTracking).toHaveLength(withoutTracking.length);
+  });
+
+  it('средние приводятся к месяцу для зарплаты дважды в месяц', () => {
+    const bimonthly: IncomeSource = {
+      ...primary,
+      amount: null,
+      income_kind: 'bimonthly_salary',
+      monthly_amount: 150_000,
+      primary_payment_day: 25,
+    };
+    const points = computeCycleHistory({
+      incomes: [bimonthly],
+      expenses: [{ ...expenses[0]!, amount: 38_000, due_day: 5 }],
+      rules: [],
+      assets: [],
+      today: new Date(2026, 11, 20),
+      monthsBack: 6,
+    });
+    expect(points.length).toBeGreaterThan(6);
+    const summary = summarizeCycleHistory(points, 2);
+    expect(Math.round(summary.monthlyIncome)).toBe(150_000);
+    expect(Math.round(summary.monthlyExpenses)).toBe(38_000);
+    // Среднее за один цикл — половина месяца, а не итоговое «среднее в месяц».
+    expect(Math.round(summary.avgCycleIncome)).toBe(75_000);
+  });
+
+  it('учитывает регулярный доход с другим числом месяца в истории', () => {
+    const sideIncome: IncomeSource = {
+      ...primary,
+      id: 2,
+      name: 'Подработка',
+      amount: 10_000,
+      is_primary: false,
+      payment_day: 1,
+      primary_payment_day: null,
+    };
+    const points = computeCycleHistory({
+      incomes: [primary, sideIncome],
+      expenses: [],
+      rules: [],
+      assets: [],
+      today: new Date(2026, 7, 26),
+      monthsBack: 2,
+    });
+    const total = points.reduce((sum, p) => sum + p.totalIncome, 0);
+    expect(total).toBe(points.length * 210_000);
+  });
+
+  it('listReportCyclesAhead отдаёт текущий и несколько будущих планов', () => {
+    const cycles = listReportCyclesAhead(
+      new Date(2026, 7, 26),
+      [25],
+      undefined,
+      4,
+    );
+    expect(cycles).toHaveLength(5);
+    expect(cycles[0]?.isPreview).toBe(false);
+    expect(cycles.slice(1).every((c) => c.isPreview)).toBe(true);
+    expect(cycles.map((c) => c.nominalDate.getMonth())).toEqual([7, 8, 9, 10, 11]);
   });
 
   it('якорь не берёт будущий план — последняя точка не позже today', () => {

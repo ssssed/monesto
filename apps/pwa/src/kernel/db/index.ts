@@ -6,6 +6,7 @@ import type {
   Asset,
   AssetProvider,
   AssetTransaction,
+  Birthday,
   DistributionRule,
   Expense,
   IncomeSource,
@@ -52,6 +53,7 @@ export interface AppDatabase {
   asset_transactions: AssetTransaction[];
   distribution_rules: DistributionRule[];
   vacation_periods: VacationPeriod[];
+  birthdays: Birthday[];
   allocation_confirmations: Confirmation[];
   allocation_rejections: Rejection[];
   cycle_carryovers: CycleCarryover[];
@@ -63,6 +65,7 @@ export interface AppDatabase {
     transaction: number;
     rule: number;
     vacation: number;
+    birthday: number;
     confirmation: number;
     rejection: number;
     wishlistItem: number;
@@ -81,6 +84,7 @@ function emptyDb(): AppDatabase {
     asset_transactions: [],
     distribution_rules: [],
     vacation_periods: [],
+    birthdays: [],
     allocation_confirmations: [],
     allocation_rejections: [],
     cycle_carryovers: [],
@@ -92,6 +96,7 @@ function emptyDb(): AppDatabase {
       transaction: 1,
       rule: 1,
       vacation: 1,
+      birthday: 1,
       confirmation: 1,
       rejection: 1,
       wishlistItem: 1,
@@ -114,6 +119,11 @@ function load(): AppDatabase {
       salary_tranches: income.salary_tranches ?? null,
     }));
     parsed.vacation_periods = parsed.vacation_periods ?? [];
+    parsed.birthdays = (parsed.birthdays ?? []).map((birthday) => ({
+      ...birthday,
+      amount: Number(birthday.amount) || 0,
+      note: birthday.note ?? null,
+    }));
     parsed.expenses = (parsed.expenses ?? []).map((expense) => ({
       ...expense,
       currency: expense.currency ?? 'rub',
@@ -321,6 +331,7 @@ export async function clearAllData(): Promise<void> {
     db.asset_transactions = [];
     db.distribution_rules = [];
     db.vacation_periods = [];
+    db.birthdays = [];
     db.allocation_confirmations = [];
     db.allocation_rejections = [];
     db.cycle_carryovers = [];
@@ -345,6 +356,60 @@ export async function replaceAllVacations(
       start_date: period.start_date,
       end_date: period.end_date,
     }));
+  });
+}
+
+export async function getAllBirthdays(): Promise<Birthday[]> {
+  return [...load().birthdays].sort((a, b) => {
+    const da = a.birth_date.slice(5);
+    const db = b.birth_date.slice(5);
+    return da.localeCompare(db) || a.name.localeCompare(b.name);
+  });
+}
+
+export async function createBirthday(input: {
+  name: string;
+  birth_date: string;
+  amount?: number;
+  note?: string | null;
+}): Promise<number> {
+  return withDb((db) => {
+    const id = db.nextIds.birthday++;
+    db.birthdays.push({
+      id,
+      name: input.name,
+      birth_date: input.birth_date,
+      amount: Math.max(0, Math.round(input.amount ?? 0)),
+      note: input.note?.trim() || null,
+    });
+    return id;
+  });
+}
+
+export async function updateBirthday(
+  id: number,
+  input: {
+    name?: string;
+    birth_date?: string;
+    amount?: number;
+    note?: string | null;
+  },
+): Promise<void> {
+  withDb((db) => {
+    const birthday = db.birthdays.find((b) => b.id === id);
+    if (!birthday) return;
+    if (input.name !== undefined) birthday.name = input.name;
+    if (input.birth_date !== undefined) birthday.birth_date = input.birth_date;
+    if (input.amount !== undefined) {
+      birthday.amount = Math.max(0, Math.round(input.amount));
+    }
+    if (input.note !== undefined) birthday.note = input.note?.trim() || null;
+  });
+}
+
+export async function deleteBirthday(id: number): Promise<void> {
+  withDb((db) => {
+    db.birthdays = db.birthdays.filter((b) => b.id !== id);
   });
 }
 

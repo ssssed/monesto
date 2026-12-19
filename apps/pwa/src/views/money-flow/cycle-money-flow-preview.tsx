@@ -20,7 +20,7 @@ import { calculateReport, isReportError } from '@/entities/report';
 import {
   findPrimaryIncome,
   formatReportDate,
-  listReportCycles,
+  listReportCyclesAhead,
   scheduleDaysFromPrimary,
 } from '@/entities/report';
 import type { ReportCycle } from '@/entities/report';
@@ -58,13 +58,15 @@ export function CycleMoneyFlowPreview({
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const [incomes, expenses, rules, assets, vacations] = await Promise.all([
-        db.getAllIncomes(),
-        db.getAllExpenses(),
-        db.getAllRules(),
-        db.getAllAssets(),
-        db.getAllVacations(),
-      ]);
+      const [incomes, expenses, rules, assets, vacations, birthdays] =
+        await Promise.all([
+          db.getAllIncomes(),
+          db.getAllExpenses(),
+          db.getAllRules(),
+          db.getAllAssets(),
+          db.getAllVacations(),
+          db.getAllBirthdays(),
+        ]);
       const primary = findPrimaryIncome(incomes);
       const vacationCtx =
         primary?.income_kind === 'bimonthly_salary'
@@ -76,7 +78,7 @@ export function CycleMoneyFlowPreview({
           : undefined;
       const today = new Date();
       const scheduleDays = scheduleDaysFromPrimary(primary);
-      const cycles = listReportCycles(today, scheduleDays, vacationCtx);
+      const cycles = listReportCyclesAhead(today, scheduleDays, vacationCtx, 6);
       const cycle =
         (cycleKey
           ? cycles.find((c) => reportCycleKey(c) === cycleKey)
@@ -99,6 +101,7 @@ export function CycleMoneyFlowPreview({
         rules,
         assets,
         vacations,
+        birthdays,
         usdRubRate: rate,
         getOverride: db.getCarryoverOverrideSync,
         getRejectedIds: db.getRejectedRuleIdsSync,
@@ -111,6 +114,7 @@ export function CycleMoneyFlowPreview({
         rules,
         assets,
         vacations,
+        birthdays,
         today,
         cyclePaymentDay: cycle.paymentDay,
         cycleNominalDate: cycle.nominalDate,

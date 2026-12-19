@@ -169,13 +169,15 @@ function AssetDetailBody({ slug }: { slug: string }) {
   }, [reload]);
 
   const loadFreeMoney = useCallback(async () => {
-    const [incomes, expenses, rules, assets, vacations] = await Promise.all([
-      db.getAllIncomes(),
-      db.getAllExpenses(),
-      db.getAllRules(),
-      db.getAllAssets(),
-      db.getAllVacations(),
-    ]);
+    const [incomes, expenses, rules, assets, vacations, birthdays] =
+      await Promise.all([
+        db.getAllIncomes(),
+        db.getAllExpenses(),
+        db.getAllRules(),
+        db.getAllAssets(),
+        db.getAllVacations(),
+        db.getAllBirthdays(),
+      ]);
     const primary = findPrimaryIncome(incomes);
     const vacationCtx =
       primary?.income_kind === 'bimonthly_salary'
@@ -204,6 +206,7 @@ function AssetDetailBody({ slug }: { slug: string }) {
       rules,
       assets,
       vacations,
+      birthdays,
       usdRubRate: usdRate,
       getOverride: db.getCarryoverOverrideSync,
       getRejectedIds: db.getRejectedRuleIdsSync,
@@ -215,6 +218,7 @@ function AssetDetailBody({ slug }: { slug: string }) {
       rules,
       assets,
       vacations,
+      birthdays,
       today,
       cyclePaymentDay: cycle.paymentDay,
       cycleNominalDate: cycle.nominalDate,

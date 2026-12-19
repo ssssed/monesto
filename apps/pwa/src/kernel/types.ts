@@ -118,6 +118,20 @@ export interface VacationPeriod {
   end_date: string;
 }
 
+/**
+ * День рождения близкого человека. Подарок учитывается как расход
+ * в каждом цикле, куда попадает дата праздника.
+ */
+export interface Birthday {
+  id: number;
+  name: string;
+  /** Дата рождения, ISO YYYY-MM-DD. Год нужен для подсчёта возраста. */
+  birth_date: string;
+  /** Планируемая сумма подарка, ₽. 0 — просто календарь без расхода. */
+  amount: number;
+  note: string | null;
+}
+
 export interface MoneyFlowEntry {
   id?: string;
   name: string;
@@ -149,6 +163,7 @@ export interface ReportExpenseLine {
   name: string;
   amount: number;
   detail?: string;
+  kind?: 'birthday';
 }
 
 /**

@@ -10,6 +10,7 @@ import {
 } from './date-window';
 import type {
   Asset,
+  Birthday,
   DistributionRule,
   Expense,
   IncomeSource,
@@ -19,6 +20,7 @@ import type {
 export interface CycleHistoryPoint {
   cycleKey: string;
   label: string;
+  nominalDate: Date;
   payoutDate: Date;
   totalIncome: number;
   totalExpenses: number;
@@ -32,6 +34,7 @@ export function computeCycleHistory(input: {
   rules: DistributionRule[];
   assets: Asset[];
   vacations?: VacationPeriod[];
+  birthdays?: Birthday[];
   today: Date;
   usdRubRate?: number;
   monthsBack?: number;
@@ -95,6 +98,7 @@ export function computeCycleHistory(input: {
       rules: input.rules,
       assets: input.assets,
       vacations,
+      birthdays: input.birthdays,
       today: input.today,
       cyclePaymentDay: cycle.paymentDay,
       cycleNominalDate: cycle.nominalDate,
@@ -105,6 +109,7 @@ export function computeCycleHistory(input: {
     points.push({
       cycleKey: report.cycleKey,
       label: formatReportDate(cycle.payoutDate),
+      nominalDate: cycle.nominalDate,
       payoutDate: cycle.payoutDate,
       totalIncome: report.totalIncome,
       totalExpenses: report.totalExpenses,
@@ -113,4 +118,40 @@ export function computeCycleHistory(input: {
   }
 
   return points.reverse(); // от старых к новым
+}
+
+export interface CycleHistorySummary {
+  cyclesCount: number;
+  cyclesPerMonth: number;
+  avgCycleIncome: number;
+  avgCycleExpenses: number;
+  /** Средний доход за календарный месяц (циклы 10/25 приводятся к месяцу). */
+  monthlyIncome: number;
+  /** Средний расход за календарный месяц. */
+  monthlyExpenses: number;
+}
+
+/**
+ * Средние по истории. Если зарплата приходит дважды в месяц, один цикл —
+ * это половина месяца, поэтому среднее за цикл домножается на число
+ * выплат в месяце: иначе «средний доход» показывает половину зарплаты.
+ */
+export function summarizeCycleHistory(
+  points: CycleHistoryPoint[],
+  scheduleDaysCount = 1,
+): CycleHistorySummary {
+  const cyclesPerMonth = Math.max(1, Math.min(4, Math.round(scheduleDaysCount)));
+  const count = points.length;
+  const sumIncome = points.reduce((sum, p) => sum + p.totalIncome, 0);
+  const sumExpenses = points.reduce((sum, p) => sum + p.totalExpenses, 0);
+  const avgCycleIncome = count ? sumIncome / count : 0;
+  const avgCycleExpenses = count ? sumExpenses / count : 0;
+  return {
+    cyclesCount: count,
+    cyclesPerMonth,
+    avgCycleIncome,
+    avgCycleExpenses,
+    monthlyIncome: avgCycleIncome * cyclesPerMonth,
+    monthlyExpenses: avgCycleExpenses * cyclesPerMonth,
+  };
 }

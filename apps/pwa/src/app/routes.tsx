@@ -171,6 +171,12 @@ const settingsVacationRoute = createRoute({
   component: lazyRouteComponent(() => import('@/views/vacation'), 'Vacation'),
 });
 
+const settingsBirthdaysRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: ROUTES.settings.birthdays,
+  component: lazyRouteComponent(() => import('@/views/birthdays'), 'Birthdays'),
+});
+
 const settingsRulesIndexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: ROUTES.settings.rules.index,
@@ -215,6 +221,7 @@ export const routeTree = rootRoute.addChildren([
   settingsIncomeRoute,
   settingsExpensesRoute,
   settingsVacationRoute,
+  settingsBirthdaysRoute,
   settingsRulesIndexRoute,
   settingsRulesNewRoute,
   settingsRulesDetailRoute,

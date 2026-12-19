@@ -6,6 +6,7 @@ export * from './lib/date-window';
 export * from './lib/rules-budget';
 export * from './lib/apply-rules';
 export * from './lib/vacation';
+export * from './lib/birthdays';
 export * from './lib/money-flow-entries';
 export * from './lib/calendar/working-days';
 export * from './lib/calendar/ru-holidays';
