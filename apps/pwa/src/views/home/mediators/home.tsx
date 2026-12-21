@@ -7,6 +7,7 @@ import {
   SheetFooter
 } from '@monesto/rune';
 import { Link, useRouterState } from '@tanstack/react-router';
+import { createPortal } from 'react-dom';
 import { ROUTES } from '@/shared/config/routes';
 import {
   CalendarRange,
@@ -92,6 +93,13 @@ import {
 import { useCycleSelectionStore } from '../model/cycle-selection-store';
 import { useExchangeRateStore } from '@/entities/exchange';
 import { numeric, shell } from '@/shared/lib/layout';
+
+function HomeLoader() {
+  return createPortal(
+    <Loader overlay title="Monesto" message="Загружаем приложение…" />,
+    document.body,
+  );
+}
 
 function FreeMoneyQuickActions({
   onIncome,
@@ -417,7 +425,7 @@ export function Home() {
   }, [data, selectedCycle, rate]);
 
   const planRows = useMemo<PlanPeriodRow[]>(() => {
-    if (!data) return [];
+    if (!data || !planPeriodsOpen) return [];
     const primary = findPrimaryIncome(data.incomes);
     const scheduleDays = scheduleDaysFromPrimary(primary);
     const today = new Date();
@@ -465,7 +473,15 @@ export function Home() {
       });
     }
     return rows;
-  }, [data, cycles, vacationCtx, rate, carryTick, trackingStartedAt]);
+  }, [
+    data,
+    cycles,
+    vacationCtx,
+    rate,
+    carryTick,
+    trackingStartedAt,
+    planPeriodsOpen,
+  ]);
 
   useEffect(() => {
     if (!selectedCycle || selectedCycle.isPreview || !carryIn) {
@@ -493,11 +509,7 @@ export function Home() {
   }, [report]);
 
   if (!data) {
-    return (
-      <main className={`${shell} flex min-h-[70vh] items-center justify-center`}>
-        <Loader />
-      </main>
-    );
+    return <HomeLoader />;
   }
 
   if (!cycles.length) {
@@ -516,11 +528,7 @@ export function Home() {
   }
 
   if (!report) {
-    return (
-      <main className={`${shell} flex min-h-[70vh] items-center justify-center`}>
-        <Loader />
-      </main>
-    );
+    return <HomeLoader />;
   }
 
   if (isReportError(report)) {

@@ -1,8 +1,6 @@
 import { cn } from '@monesto/rune';
 import { useId, type ReactNode } from 'react';
 
-const ORBIT_R = 93;
-const DOT_R = 6;
 const VB_PAD = 14;
 
 type Props = {
@@ -58,19 +56,6 @@ export function Loader({
                 <stop offset="100%" stopColor="#6366f1" />
               </linearGradient>
               <filter
-                id={`${sid}-dot-glow`}
-                x="-50%"
-                y="-50%"
-                width="200%"
-                height="200%"
-              >
-                <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="b" />
-                <feMerge>
-                  <feMergeNode in="b" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
-              <filter
                 id={`${sid}-center-shadow`}
                 x="-40%"
                 y="-40%"
@@ -111,17 +96,6 @@ export function Loader({
               />
             </g>
 
-            <g transform="translate(100 100)">
-              <g className="loader-orbit">
-                <circle
-                  cy={-ORBIT_R}
-                  r={DOT_R}
-                  fill="#3b82f6"
-                  filter={`url(#${sid}-dot-glow)`}
-                />
-              </g>
-            </g>
-
             <circle
               cx="100"
               cy="100"
@@ -144,6 +118,12 @@ export function Loader({
               </foreignObject>
             ) : null}
           </svg>
+          <div
+            className="loader-orbit pointer-events-none absolute inset-0"
+            aria-hidden
+          >
+            <span className="absolute left-1/2 top-[15px] h-3 w-3 -translate-x-1/2 rounded-full bg-[#3b82f6] shadow-[0_0_12px_4px_rgba(59,130,246,0.7)]" />
+          </div>
         </div>
 
         {title || message ? (

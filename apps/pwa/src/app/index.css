@@ -56,8 +56,9 @@ body::-webkit-scrollbar {
 }
 
 .loader-orbit {
-  transform-origin: 0 0;
+  transform-origin: center center;
   animation: loader-orbit-spin var(--loader-orbit-duration) linear infinite;
+  will-change: transform;
 }
 
 .loader-ring {
