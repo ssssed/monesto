@@ -163,8 +163,8 @@ export function Settings() {
       ? [
           {
             to: ROUTES.history,
-            label: 'История циклов',
-            desc: 'Доходы и расходы за полгода',
+            label: 'Средние показатели',
+            desc: 'Доходы и расходы в среднем за период',
             icon: History,
             color: 'bg-indigo-50 text-indigo-600'
           }

@@ -1,6 +1,13 @@
 import { Card } from '@monesto/rune';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { PageHeader, PageTitle } from '@/shared/ui/page-header';
 import { PageTransition } from '@/shared/ui/page-transition';
@@ -40,7 +47,7 @@ const MONTHS = [
 const formShell =
   'mx-auto flex h-full min-h-0 w-full flex-col px-5 pt-6 pb-[max(16px,env(safe-area-inset-bottom))]';
 const formScroll =
-  'min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-1 pb-4';
+  'min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain px-1 pb-4';
 
 type DraftPeriod = { start_date: string; end_date: string };
 
@@ -96,6 +103,7 @@ function periodWord(n: number): string {
 export function Vacation() {
   const now = new Date();
   const currentYear = now.getFullYear();
+  const maxPlanYear = currentYear + 1;
   const [year, setYear] = useState(currentYear);
   const [month, setMonth] = useState(now.getMonth());
   const [periods, setPeriods] = useState<DraftPeriod[] | null>(null);
@@ -103,9 +111,18 @@ export function Vacation() {
   const [monthlyAmount, setMonthlyAmount] = useState(0);
   const [scheduleDays, setScheduleDays] = useState<number[]>([10, 25]);
   const [justAddedKey, setJustAddedKey] = useState<string | null>(null);
+  const [yearStripWidth, setYearStripWidth] = useState(0);
+  const [yearPill, setYearPill] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
   const persistReady = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
   const yearStripRef = useRef<HTMLDivElement>(null);
+  const yearTrackRef = useRef<HTMLDivElement>(null);
+  const yearCenteredOnceRef = useRef(false);
 
   useEffect(() => {
     void Promise.all([db.getAllVacations(), db.getAllIncomes()]).then(
@@ -154,12 +171,59 @@ export function Vacation() {
       parseIsoDate(p.start_date).getFullYear(),
       parseIsoDate(p.end_date).getFullYear(),
     ]);
-    const min = Math.min(currentYear - 5, ...periodYears);
-    const max = Math.max(currentYear + 5, ...periodYears);
+    const earliest = periodYears.length
+      ? Math.min(...periodYears)
+      : currentYear;
+    const latest = periodYears.length ? Math.max(...periodYears) : currentYear;
+    const min = Math.min(currentYear, earliest);
+    const max = Math.max(maxPlanYear, latest);
     const years: number[] = [];
     for (let y = min; y <= max; y += 1) years.push(y);
     return years;
-  }, [periods, currentYear]);
+  }, [periods, currentYear, maxPlanYear]);
+
+  const yearSidePadding = Math.max(0, (yearStripWidth - 64) / 2);
+
+  const measureYearPill = useCallback(() => {
+    const track = yearTrackRef.current;
+    if (!track) return;
+    const active = track.querySelector<HTMLElement>(
+      '[data-active-year="true"]',
+    );
+    if (!active) {
+      setYearPill(null);
+      return;
+    }
+    const trackRect = track.getBoundingClientRect();
+    const activeRect = active.getBoundingClientRect();
+    setYearPill({
+      left: activeRect.left - trackRect.left,
+      top: activeRect.top - trackRect.top,
+      width: activeRect.width,
+      height: activeRect.height,
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    const strip = yearStripRef.current;
+    if (!strip) return;
+    const update = () => setYearStripWidth(strip.clientWidth);
+    update();
+    const observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(update)
+        : null;
+    observer?.observe(strip);
+    window.addEventListener('resize', update);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, [periods]);
+
+  useLayoutEffect(() => {
+    measureYearPill();
+  }, [year, yearStripWidth, availableYears, measureYearPill]);
 
   const periodsCountByYear = useMemo(() => {
     const map = new Map<number, number>();
@@ -176,15 +240,25 @@ export function Vacation() {
   useEffect(() => {
     const strip = yearStripRef.current;
     const active = strip?.querySelector<HTMLElement>('[data-active-year="true"]');
-    active?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'nearest',
-      inline: 'center',
+    if (!strip || !active || yearStripWidth <= 0) return;
+    const stripRect = strip.getBoundingClientRect();
+    const activeRect = active.getBoundingClientRect();
+    const target =
+      strip.scrollLeft +
+      (activeRect.left - stripRect.left) +
+      activeRect.width / 2 -
+      strip.clientWidth / 2;
+    strip.scrollTo({
+      left: Math.max(0, target),
+      behavior: yearCenteredOnceRef.current ? 'smooth' : 'auto',
     });
-  }, [year]);
+    yearCenteredOnceRef.current = true;
+  }, [year, yearStripWidth, availableYears]);
 
   const isPastYear = year < currentYear;
   const isFutureYear = year > currentYear;
+  const isBeyondPlan = year > maxPlanYear;
+  const canPlanYear = !isPastYear && !isBeyondPlan;
 
   const totalDays = useMemo(
     () => yearPeriods.reduce((n, p) => n + periodDays(p), 0),
@@ -193,6 +267,7 @@ export function Vacation() {
 
   const shiftMonth = (delta: number) => {
     const d = new Date(year, month + delta, 1);
+    if (d.getFullYear() > maxPlanYear) return;
     setYear(d.getFullYear());
     setMonth(d.getMonth());
   };
@@ -217,7 +292,7 @@ export function Vacation() {
   };
 
   const onDayClick = (date: Date) => {
-    if (!periods || isPastYear) return;
+    if (!periods || !canPlanYear) return;
     const iso = toIsoDate(date);
 
     if (!rangeStart) {
@@ -277,42 +352,62 @@ export function Vacation() {
               </div>
               <div
                 ref={yearStripRef}
-                className="-mx-5 flex gap-1 overflow-x-auto px-5 pb-0.5"
+                className="relative w-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain py-1.5"
               >
-                {availableYears.map((itemYear) => {
-                  const active = itemYear === year;
-                  const count = periodsCountByYear.get(itemYear) ?? 0;
-                  return (
-                    <button
-                      key={itemYear}
-                      type="button"
-                      data-active-year={active ? 'true' : 'false'}
-                      onClick={() => selectYear(itemYear)}
-                      className={[
-                        'relative shrink-0 rounded-lg px-3 py-2 text-center transition-colors',
-                        active
-                          ? 'bg-stone-900 text-white'
-                          : itemYear < currentYear
-                            ? 'text-stone-400 hover:bg-stone-100'
-                            : 'text-stone-700 hover:bg-stone-100',
-                      ].join(' ')}
-                    >
-                      <span className="block text-[15px] font-semibold tabular-nums leading-none">
-                        {itemYear}
-                      </span>
-                      <span
+                <div
+                  ref={yearTrackRef}
+                  className="relative flex w-max items-center gap-2"
+                  style={{
+                    paddingLeft: yearSidePadding,
+                    paddingRight: yearSidePadding,
+                  }}
+                >
+                  {yearPill ? (
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute top-0 left-0 z-0 rounded-xl bg-stone-900 shadow-[0_6px_16px_rgb(15_23_42/0.18)] transition-[transform,width,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      style={{
+                        width: yearPill.width,
+                        height: yearPill.height,
+                        transform: `translate(${yearPill.left}px, ${yearPill.top}px)`,
+                      }}
+                    />
+                  ) : null}
+                  {availableYears.map((itemYear) => {
+                    const active = itemYear === year;
+                    const count = periodsCountByYear.get(itemYear) ?? 0;
+                    return (
+                      <button
+                        key={itemYear}
+                        type="button"
+                        data-active-year={active ? 'true' : 'false'}
+                        onClick={() => selectYear(itemYear)}
                         className={[
-                          'mt-1.5 block h-1 w-1 rounded-full mx-auto',
-                          count > 0
-                            ? active
-                              ? 'bg-amber-300'
-                              : 'bg-amber-500'
-                            : 'bg-transparent',
+                          'relative z-[1] flex h-[52px] w-16 shrink-0 snap-center flex-col items-center justify-center rounded-xl px-2 text-center transition-colors',
+                          active
+                            ? 'text-white'
+                            : itemYear < currentYear
+                              ? 'text-stone-400 hover:bg-stone-100'
+                              : 'text-stone-700 hover:bg-stone-100',
                         ].join(' ')}
-                      />
-                    </button>
-                  );
-                })}
+                      >
+                        <span className="block text-[15px] font-semibold tabular-nums leading-none">
+                          {itemYear}
+                        </span>
+                        <span
+                          className={[
+                            'mt-1.5 block h-1 w-1 rounded-full',
+                            count > 0
+                              ? active
+                                ? 'bg-amber-300'
+                                : 'bg-amber-500'
+                              : 'bg-transparent',
+                          ].join(' ')}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </FadeIn>
@@ -368,9 +463,11 @@ export function Vacation() {
                   <p className="text-[11px] text-stone-400">
                     {isPastYear
                       ? 'Прошлый год — только история'
-                      : rangeStart
-                        ? 'Выберите конец периода'
-                        : 'Нажмите начало, затем конец'}
+                      : isBeyondPlan
+                        ? 'Дальше следующего года планировать нельзя'
+                        : rangeStart
+                          ? 'Выберите конец периода'
+                          : 'Нажмите начало, затем конец'}
                   </p>
                 </div>
                 <button
@@ -408,7 +505,7 @@ export function Vacation() {
                     <button
                       key={iso}
                       type="button"
-                      disabled={isPastYear}
+                      disabled={!canPlanYear}
                       onClick={() => onDayClick(date)}
                       className={[
                         'aspect-square rounded-lg text-sm font-semibold transition-colors duration-150 disabled:cursor-default',

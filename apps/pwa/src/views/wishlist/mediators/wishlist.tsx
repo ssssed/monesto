@@ -61,23 +61,27 @@ export function Wishlist() {
       <main className={shell}>
         <PageHeader title="Вишлист" backTo={ROUTES.home} />
 
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)}>
+        <Tabs
+          size="small"
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as typeof activeTab)}
+        >
           <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="items" className="gap-1.5">
+            <TabsTrigger value="items" className="gap-1">
               Хотелки
-              <Badge variant="secondary" className="h-5 min-w-5 justify-center px-1.5 text-[11px]">
+              <Badge variant="secondary" className="h-4 min-w-4 justify-center px-1 text-[10px]">
                 {unplanned.length}
               </Badge>
             </TabsTrigger>
-            <TabsTrigger value="planned" className="gap-1.5">
+            <TabsTrigger value="planned" className="gap-1">
               План
-              <Badge variant="secondary" className="h-5 min-w-5 justify-center px-1.5 text-[11px]">
+              <Badge variant="secondary" className="h-4 min-w-4 justify-center px-1 text-[10px]">
                 {planned.length}
               </Badge>
             </TabsTrigger>
-            <TabsTrigger value="completed" className="gap-1.5">
+            <TabsTrigger value="completed" className="gap-1">
               Готово
-              <Badge variant="secondary" className="h-5 min-w-5 justify-center px-1.5 text-[11px]">
+              <Badge variant="secondary" className="h-4 min-w-4 justify-center px-1 text-[10px]">
                 {completed.length}
               </Badge>
             </TabsTrigger>

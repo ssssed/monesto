@@ -148,6 +148,7 @@ describe('computeCycleHistory', () => {
     const summary = summarizeCycleHistory(points, 2);
     expect(Math.round(summary.monthlyIncome)).toBe(150_000);
     expect(Math.round(summary.monthlyExpenses)).toBe(38_000);
+    expect(Math.round(summary.monthlyFreeMoney)).toBe(112_000);
     // Среднее за один цикл — половина месяца, а не итоговое «среднее в месяц».
     expect(Math.round(summary.avgCycleIncome)).toBe(75_000);
   });
@@ -185,6 +186,36 @@ describe('computeCycleHistory', () => {
     expect(cycles[0]?.isPreview).toBe(false);
     expect(cycles.slice(1).every((c) => c.isPreview)).toBe(true);
     expect(cycles.map((c) => c.nominalDate.getMonth())).toEqual([7, 8, 9, 10, 11]);
+  });
+
+  it('поддерживает периоды: 3 месяца, год, 5 лет и всё время', () => {
+    const base = {
+      incomes: [primary],
+      expenses,
+      rules: [],
+      assets: [],
+      today: new Date(2026, 7, 26),
+    };
+    expect(
+      computeCycleHistory({ ...base, period: '3m' }).map((p) => p.cycleKey),
+    ).toEqual(['2026-06-25', '2026-07-25', '2026-08-25']);
+
+    const year = computeCycleHistory({ ...base, period: '1y' });
+    expect(year).toHaveLength(12);
+    expect(year[0]?.cycleKey).toBe('2025-09-25');
+
+    const fiveYears = computeCycleHistory({ ...base, period: '5y' });
+    expect(fiveYears).toHaveLength(60);
+    expect(fiveYears[0]?.cycleKey).toBe('2021-09-25');
+
+    const allTime = computeCycleHistory({
+      ...base,
+      period: 'all',
+      trackingStartedAt: new Date(2024, 0, 1),
+    });
+    expect(allTime).toHaveLength(32);
+    expect(allTime[0]?.cycleKey).toBe('2024-01-25');
+    expect(allTime[allTime.length - 1]?.cycleKey).toBe('2026-08-25');
   });
 
   it('якорь не берёт будущий план — последняя точка не позже today', () => {

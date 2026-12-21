@@ -1171,7 +1171,7 @@ export function Home() {
                     <History className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-slate-900">История циклов</p>
+                    <p className="font-semibold text-slate-900">Средние показатели</p>
                     <p className="text-sm text-slate-400">
                       {historyPreview.label} ·{' '}
                       {historyPreview.remainder >= 0 ? '+' : ''}
