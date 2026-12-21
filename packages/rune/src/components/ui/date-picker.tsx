@@ -24,24 +24,14 @@ export type DatePickerProps = Omit<
  */
 export const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(
   (
-    {
-      className,
-      value,
-      defaultValue,
-      placeholder = 'дд.мм.гггг',
-      disabled,
-      onChange,
-      ...props
-    },
-    ref,
+    { className, value, defaultValue, placeholder = 'дд.мм.гггг', disabled, onChange, ...props },
+    ref
   ) => {
     const innerRef = React.useRef<HTMLInputElement>(null);
     React.useImperativeHandle(ref, () => innerRef.current as HTMLInputElement);
 
     const controlled = value !== undefined;
-    const [uncontrolled, setUncontrolled] = React.useState(
-      () => defaultValue ?? '',
-    );
+    const [uncontrolled, setUncontrolled] = React.useState(() => defaultValue ?? '');
     const iso = controlled ? (value ?? '') : uncontrolled;
     const hasValue = Boolean(iso);
 
@@ -71,7 +61,7 @@ export const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(
           'relative flex h-12 w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-transparent bg-[var(--color-input)] px-3.5 py-2 text-base transition-colors',
           'focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--color-ring)]',
           disabled && 'cursor-not-allowed opacity-50',
-          className,
+          className
         )}
       >
         <span
@@ -79,15 +69,12 @@ export const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(
             'min-w-0 flex-1 truncate text-left',
             hasValue
               ? 'font-medium text-[var(--color-foreground)]'
-              : 'text-[var(--color-muted-foreground)]',
+              : 'text-[var(--color-muted-foreground)]'
           )}
         >
           {hasValue ? formatDateDisplay(iso) : placeholder}
         </span>
-        <Calendar
-          className="h-5 w-5 shrink-0 text-[var(--color-muted-foreground)]"
-          aria-hidden
-        />
+        <Calendar className="h-5 w-5 shrink-0 text-[var(--color-muted-foreground)]" aria-hidden />
         <input
           {...props}
           ref={innerRef}
@@ -100,11 +87,11 @@ export const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(
             onChange?.(event);
           }}
           onClick={(event) => event.stopPropagation()}
-          className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+          className="absolute inset-0 z-10 h-full w-full cursor-pointer text-base opacity-0 [-webkit-tap-highlight-color:transparent]"
           aria-label={props['aria-label'] ?? placeholder}
         />
       </div>
     );
-  },
+  }
 );
 DatePicker.displayName = 'DatePicker';

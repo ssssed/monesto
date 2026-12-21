@@ -9,7 +9,7 @@ export function PageHeader({
   backTo,
   onBack,
   backLabel = 'Назад',
-  right,
+  right
 }: {
   title: string;
   backTo?: string;
@@ -37,7 +37,7 @@ export function PageHeader({
 
   const showBack = Boolean(onBack || backTo);
   const backClass =
-    'absolute left-0 flex items-center gap-0.5 text-[15px] font-medium text-[var(--color-primary)]';
+    'absolute left-0 flex min-h-11 items-center gap-0.5 rounded-lg pr-2 text-[15px] font-medium text-[var(--color-primary)] active:opacity-60 [-webkit-tap-highlight-color:transparent]';
 
   return (
     <header className="relative mb-4 flex h-11 items-center justify-center">
@@ -56,7 +56,7 @@ export function PageHeader({
 export function PageTitle({
   title,
   subtitle,
-  align = 'left',
+  align = 'left'
 }: {
   title: string;
   subtitle?: string;
@@ -64,14 +64,12 @@ export function PageTitle({
 }) {
   return (
     <div className={cn('mb-5', align === 'center' && 'text-center')}>
-      <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-        {title}
-      </h2>
+      <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h2>
       {subtitle ? (
         <p
           className={cn(
             'mt-1.5 text-[15px] leading-snug text-slate-400',
-            align === 'center' && 'mx-auto max-w-sm',
+            align === 'center' && 'mx-auto max-w-sm'
           )}
         >
           {subtitle}

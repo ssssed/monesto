@@ -12,13 +12,7 @@ type Props = {
 };
 
 /** Compact undo toast with countdown progress bar. */
-export function UndoToast({
-  visible,
-  message,
-  durationMs,
-  onUndo,
-  onDismiss,
-}: Props) {
+export function UndoToast({ visible, message, durationMs, onUndo, onDismiss }: Props) {
   const [progress, setProgress] = useState(1);
 
   useEffect(() => {
@@ -48,33 +42,30 @@ export function UndoToast({
           <div className="mr-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-slate-800">
             <Trash2 className="h-3.5 w-3.5 text-slate-400" />
           </div>
-          <p className="mr-2 min-w-0 flex-1 truncate text-sm font-medium text-white">
-            {message}
-          </p>
+          <p className="mr-2 min-w-0 flex-1 truncate text-sm font-medium text-white">{message}</p>
           <button
             type="button"
             onClick={onUndo}
-            className="mr-1 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-blue-500"
+            className="mr-1 inline-flex min-h-10 items-center rounded-xl bg-blue-600 px-3.5 text-[13px] font-bold text-white transition-colors active:bg-blue-500 [-webkit-tap-highlight-color:transparent]"
           >
             Отменить
           </button>
           <button
             type="button"
             onClick={onDismiss}
-            className={cn('p-1 text-slate-400 transition-opacity hover:opacity-70')}
+            className={cn(
+              'flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 transition-opacity active:opacity-70 [-webkit-tap-highlight-color:transparent]'
+            )}
             aria-label="Закрыть"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
         <div className="h-0.5 bg-slate-800">
-          <div
-            className="h-full bg-blue-500"
-            style={{ width: `${progress * 100}%` }}
-          />
+          <div className="h-full bg-blue-500" style={{ width: `${progress * 100}%` }} />
         </div>
       </div>
     </div>,
-    document.body,
+    document.body
   );
 }

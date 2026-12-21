@@ -14,7 +14,7 @@ export function MoneyFlowScreen({
   mode,
   onboarding,
   preview = false,
-  cycleKey,
+  cycleKey
 }: {
   mode: 'income' | 'expense';
   onboarding?: boolean;
@@ -53,7 +53,7 @@ export function MoneyFlowScreen({
   if (!entries) {
     return (
       <main className={`${formShell} overflow-hidden`}>
-        <p className="text-slate-400">Загрузка…</p>
+        <p className="text-sm text-slate-500">Загрузка…</p>
       </main>
     );
   }
@@ -104,13 +104,7 @@ export function MoneyFlowScreen({
               : undefined
           }
           initialEntries={entries}
-          submitLabel={
-            onboarding
-              ? mode === 'income'
-                ? 'Далее'
-                : 'Готово'
-              : 'Сохранить'
-          }
+          submitLabel={onboarding ? (mode === 'income' ? 'Далее' : 'Готово') : 'Сохранить'}
           onSubmit={submit}
         />
       </div>
