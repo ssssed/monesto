@@ -1,6 +1,5 @@
 import {
   Button,
-  Card,
   Sheet,
   SheetBody,
   SheetContent,
@@ -8,15 +7,17 @@ import {
   SheetHeader,
   SheetTitle
 } from '@monesto/rune';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { ROUTES } from '@/shared/config/routes';
 import {
+  ArrowLeftRight,
   Cake,
   CalendarDays,
-  ChevronRight,
+  DatabaseBackup,
   Download,
   GitBranch,
   History,
+  Layers,
   Sparkles,
   TrendingUp,
   Upload,
@@ -24,15 +25,78 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { PageTitle } from '@/shared/ui/page-header';
 import { DangerClearButton } from '../ui/danger-clear-button';
 import { AppAboutFooter } from '../ui/app-about-footer';
+import {
+  SettingsGroup,
+  type SettingsRowItem
+} from '../ui/settings-group';
 import { FadeIn } from '@/shared/ui/fade-in';
 import * as db from '@/kernel/db';
 import { computeCycleHistory } from '@/entities/report';
 import { downloadBackup } from '@/shared/lib/download-backup';
 import { ExchangeRateBadge, useExchangeRateStore } from '@/entities/exchange';
 import { shell } from '@/shared/lib/layout';
+
+const MONEY_ROWS: SettingsRowItem[] = [
+  {
+    to: ROUTES.settings.income,
+    label: 'Доходы',
+    desc: 'Зарплата и поступления',
+    icon: TrendingUp,
+    tone: 'bg-emerald-50 text-emerald-700 ring-emerald-100'
+  },
+  {
+    to: ROUTES.settings.expenses,
+    label: 'Расходы',
+    desc: 'Обязательные платежи',
+    icon: Wallet,
+    tone: 'bg-slate-100 text-slate-700 ring-slate-200/80'
+  }
+];
+
+const PLAN_ROWS: SettingsRowItem[] = [
+  {
+    to: ROUTES.settings.rules.index,
+    label: 'Авто-распределение',
+    desc: 'Правила покупки активов',
+    icon: GitBranch,
+    tone: 'bg-blue-50 text-blue-700 ring-blue-100'
+  },
+  {
+    to: ROUTES.settings.vacation,
+    label: 'Отпуск',
+    desc: 'Периоды и влияние на выплаты',
+    icon: CalendarDays,
+    tone: 'bg-amber-50 text-amber-700 ring-amber-100'
+  },
+  {
+    to: ROUTES.settings.birthdays,
+    label: 'Дни рождения',
+    desc: 'Календарь и бюджет подарков',
+    icon: Cake,
+    tone: 'bg-rose-50 text-rose-700 ring-rose-100'
+  },
+  {
+    to: ROUTES.wishlist.index,
+    label: 'Вишлист',
+    desc: 'Хотелки и запланированные траты',
+    icon: Sparkles,
+    tone: 'bg-pink-50 text-pink-700 ring-pink-100'
+  }
+];
+
+const ANALYTICS_ROW: SettingsRowItem & { to: string } = {
+  to: ROUTES.history,
+  label: 'Средние доходы и расходы',
+  desc: 'Средние за месяц и динамика по периодам',
+  icon: History,
+  tone: 'bg-indigo-50 text-indigo-700 ring-indigo-100'
+};
+
+const INITIAL_OPEN_GROUPS: Record<string, boolean> = {
+  money: true
+};
 
 export function Settings() {
   const navigate = useNavigate();
@@ -42,6 +106,7 @@ export function Settings() {
   const [importOpen, setImportOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [hasHistory, setHasHistory] = useState(false);
+  const [openGroups, setOpenGroups] = useState(INITIAL_OPEN_GROUPS);
   const rate = useExchangeRateStore((s) => s.usdRubRate) ?? 82;
 
   useEffect(() => {
@@ -72,6 +137,10 @@ export function Settings() {
   const clear = async () => {
     await db.clearAllData();
     await navigate({ to: ROUTES.onboarding.index });
+  };
+
+  const toggleGroup = (key: string) => {
+    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   const pickImportFile = () => {
@@ -116,128 +185,78 @@ export function Settings() {
     }
   };
 
-  const entries = [
+  const moneyRows: SettingsRowItem[] = hasHistory
+    ? [...MONEY_ROWS, ANALYTICS_ROW]
+    : MONEY_ROWS;
+
+  const backupRows: SettingsRowItem[] = [
     {
-      to: ROUTES.settings.rules.index,
-      label: 'Авто-распределение',
-      desc: 'Правила покупки активов',
-      icon: GitBranch,
-      color: 'bg-blue-50 text-blue-600'
+      label: 'Экспорт данных',
+      desc: 'Скачать резервную копию в файл',
+      icon: Download,
+      tone: 'bg-sky-50 text-sky-700 ring-sky-100',
+      onClick: () => void downloadBackup()
     },
     {
-      to: ROUTES.settings.income,
-      label: 'Доходы',
-      desc: 'Зарплата и поступления',
-      icon: TrendingUp,
-      color: 'bg-emerald-50 text-emerald-700'
-    },
-    {
-      to: ROUTES.settings.expenses,
-      label: 'Расходы',
-      desc: 'Обязательные платежи',
-      icon: Wallet,
-      color: 'bg-slate-100 text-slate-600'
-    },
-    {
-      to: ROUTES.settings.vacation,
-      label: 'Отпуск',
-      desc: 'Периоды и влияние на выплаты',
-      icon: CalendarDays,
-      color: 'bg-amber-50 text-amber-700'
-    },
-    {
-      to: ROUTES.settings.birthdays,
-      label: 'Дни рождения',
-      desc: 'Календарь и бюджет подарков',
-      icon: Cake,
-      color: 'bg-rose-50 text-rose-600'
-    },
-    {
-      to: ROUTES.wishlist.index,
-      label: 'Вишлист',
-      desc: 'Хотелки и запланированные траты',
-      icon: Sparkles,
-      color: 'bg-pink-50 text-pink-600'
-    },
-    ...(hasHistory
-      ? [
-          {
-            to: ROUTES.history,
-            label: 'Средние показатели',
-            desc: 'Доходы и расходы в среднем за период',
-            icon: History,
-            color: 'bg-indigo-50 text-indigo-600'
-          }
-        ]
-      : [])
+      label: 'Импорт данных',
+      desc: 'Восстановить из файла резервной копии',
+      icon: Upload,
+      tone: 'bg-violet-50 text-violet-700 ring-violet-100',
+      onClick: pickImportFile
+    }
   ];
 
   return (
-    <main className={`${shell} space-y-4`}>
+    <main className={`${shell} mx-auto max-w-2xl space-y-5`}>
       <FadeIn variant="fade">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <PageTitle title="Настройки" subtitle="Доходы, расходы, отпуск и правила распределения" />
+        <header>
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="text-[28px] leading-tight font-bold tracking-tight text-slate-900 sm:text-3xl">
+              Настройки
+            </h1>
+            <ExchangeRateBadge compact className="shrink-0" />
           </div>
-          <ExchangeRateBadge compact className="mt-1 shrink-0" />
-        </div>
+          <p className="mt-1.5 text-[15px] leading-snug text-slate-500">
+            Деньги, планы и данные приложения
+          </p>
+        </header>
       </FadeIn>
 
       <FadeIn index={1}>
-        <Card className="overflow-hidden border-slate-100 p-0 shadow-sm">
-          {entries.map((item, i) => {
-            const Icon = item.icon;
-            return (
-              <Link key={item.to} to={item.to}>
-                <div
-                  className={`flex items-center gap-3 px-4 py-3.5 ${i > 0 ? 'border-t border-slate-100' : ''}`}
-                >
-                  <div
-                    className={`flex h-10 w-10 items-center justify-center rounded-xl ${item.color}`}
-                  >
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="font-semibold text-slate-900">{item.label}</p>
-                    <p className="text-sm text-slate-400">{item.desc}</p>
-                  </div>
-                  <ChevronRight className="h-5 w-5 text-slate-300" />
-                </div>
-              </Link>
-            );
-          })}
-        </Card>
+        <section
+          aria-label="Разделы настроек"
+          className="overflow-hidden rounded-[28px] border border-slate-200/70 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-24px_rgba(15,23,42,0.18)]"
+        >
+          <div className="divide-y divide-slate-100">
+            <SettingsGroup
+              icon={ArrowLeftRight}
+              title="Доходы и расходы"
+              subtitle="Поступления, траты и средние показатели"
+              items={moneyRows}
+              open={Boolean(openGroups.money)}
+              onToggle={() => toggleGroup('money')}
+            />
+            <SettingsGroup
+              icon={Layers}
+              title="Планы и правила"
+              subtitle="Правила, отпуск и вишлист"
+              items={PLAN_ROWS}
+              open={Boolean(openGroups.plans)}
+              onToggle={() => toggleGroup('plans')}
+            />
+            <SettingsGroup
+              icon={DatabaseBackup}
+              title="Резервные копии"
+              subtitle="Экспорт и импорт данных"
+              items={backupRows}
+              open={Boolean(openGroups.backup)}
+              onToggle={() => toggleGroup('backup')}
+            />
+          </div>
+        </section>
       </FadeIn>
 
       <FadeIn index={2}>
-        <Card className="overflow-hidden border-slate-100 p-0 shadow-sm">
-          <button
-            type="button"
-            onClick={() => void downloadBackup()}
-            className="flex w-full items-center gap-3 px-4 py-3.5 text-left"
-          >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-              <Download className="h-5 w-5" />
-            </div>
-            <div className="flex-1">
-              <p className="font-semibold text-slate-900">Экспорт данных</p>
-              <p className="text-sm text-slate-400">Скачать резервную копию в файл</p>
-            </div>
-          </button>
-          <button
-            type="button"
-            onClick={pickImportFile}
-            className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3.5 text-left"
-          >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-              <Upload className="h-5 w-5" />
-            </div>
-            <div className="flex-1">
-              <p className="font-semibold text-slate-900">Импорт данных</p>
-              <p className="text-sm text-slate-400">Восстановить из файла резервной копии</p>
-            </div>
-          </button>
-        </Card>
         <input
           ref={fileInputRef}
           type="file"
@@ -246,15 +265,14 @@ export function Settings() {
           onChange={(e) => void onFileSelected(e)}
         />
         {importError ? (
-          <p className="mt-1.5 px-1 text-sm text-red-600">{importError}</p>
+          <p role="alert" className="mb-3 px-1 text-sm text-red-600">
+            {importError}
+          </p>
         ) : null}
-      </FadeIn>
-
-      <FadeIn index={3}>
         <DangerClearButton onConfirm={clear} />
       </FadeIn>
 
-      <FadeIn index={4} variant="fade">
+      <FadeIn index={3} variant="fade">
         <AppAboutFooter />
       </FadeIn>
 
@@ -282,7 +300,7 @@ export function Settings() {
             </Button>
             <button
               type="button"
-              className="w-full py-2 text-sm text-slate-400"
+              className="min-h-11 w-full rounded-xl py-2 text-sm text-slate-500 transition-colors hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none"
               onClick={() => setImportOpen(false)}
               disabled={importing}
             >
