@@ -128,6 +128,7 @@ function load(): AppDatabase {
       ...expense,
       currency: expense.currency ?? 'rub',
       linked_asset_id: expense.linked_asset_id ?? null,
+      category: expense.category ?? null,
     }));
     parsed.assets = (parsed.assets ?? []).map((asset, i) => ({
       ...asset,
@@ -495,6 +496,7 @@ export async function replaceAllExpenses(entries: MoneyFlowEntry[]): Promise<voi
         linked_asset_id: entry.linkedAssetId
           ? Number(entry.linkedAssetId)
           : null,
+        category: entry.category ?? null,
       };
     });
 
@@ -567,6 +569,7 @@ export async function createAsset(input: {
         due_day: input.credit_payment.due_day,
         specific_date: null,
         linked_asset_id: id,
+        category: 'credit',
       });
     }
 
@@ -1212,6 +1215,7 @@ export async function convertWishlistItemToExpense(
       due_day: null,
       specific_date: specificDateIso,
       linked_asset_id: null,
+      category: 'shopping',
     });
     item.completed_at = specificDateIso;
   });

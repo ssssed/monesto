@@ -6,6 +6,18 @@ export type SalaryPaymentDay = number;
 export type AssetProvider = 'rub' | 'usd' | 'gold' | 'steam' | 'credit';
 export type RuleType = 'percent' | 'fixed';
 export type RuleCurrency = 'rub' | 'asset';
+export type ExpenseCategoryId =
+  | 'housing'
+  | 'food'
+  | 'transport'
+  | 'utilities'
+  | 'health'
+  | 'entertainment'
+  | 'shopping'
+  | 'gifts'
+  | 'subscriptions'
+  | 'credit'
+  | 'other';
 
 /**
  * Один транш зарплаты: день выплаты + период работы, который эта выплата закрывает.
@@ -45,6 +57,8 @@ export interface Expense {
   specific_date: string | null;
   /** Платёж по кредиту (asset provider=credit). */
   linked_asset_id: number | null;
+  /** Категория траты — для аналитики и итогов года. */
+  category?: ExpenseCategoryId | null;
 }
 
 export interface Asset {
@@ -149,6 +163,8 @@ export interface MoneyFlowEntry {
   salaryTranches?: SalaryTranche[];
   /** Expense: id кредита (asset), если это платёж по кредиту. */
   linkedAssetId?: string;
+  /** Expense: категория траты. */
+  category?: ExpenseCategoryId | null;
 }
 
 export interface ReportIncomeLine {
@@ -164,6 +180,7 @@ export interface ReportExpenseLine {
   amount: number;
   detail?: string;
   kind?: 'birthday';
+  category?: ExpenseCategoryId | null;
 }
 
 /**

@@ -93,6 +93,7 @@ export function expandBirthdaysToExpenseLines(
         amount: item.birthday.amount,
         detail: `${item.date.getDate()} ${month} · подарок`,
         kind: 'birthday' as const,
+        category: 'gifts' as const,
       };
     });
 }

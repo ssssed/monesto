@@ -77,5 +77,6 @@ export function expensesToEntries(expenses: Expense[]): MoneyFlowEntry[] {
       expense.linked_asset_id != null
         ? String(expense.linked_asset_id)
         : undefined,
+    category: expense.category ?? null,
   }));
 }

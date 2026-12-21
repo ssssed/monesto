@@ -2,6 +2,23 @@ export function isFeatureEnabled(value: string | undefined): boolean {
   return value === 'true' || value === '1';
 }
 
+/** Сезонное оформление приложения: winter, halloween и будущие режимы. */
+export const APP_DESIGN_MODES = ['winter', 'halloween'] as const;
+export type AppDesignMode = 'default' | (typeof APP_DESIGN_MODES)[number];
+
+export function getAppDesignMode(): AppDesignMode {
+  const raw = (import.meta.env.VITE_FEATURE_DESIGN_MODE ?? '')
+    .trim()
+    .toLowerCase();
+  return (APP_DESIGN_MODES as readonly string[]).includes(raw)
+    ? (raw as AppDesignMode)
+    : 'default';
+}
+
+export function isWinterDesignEnabled(): boolean {
+  return getAppDesignMode() === 'winter';
+}
+
 export function isYearSummaryEnabled(): boolean {
   return isFeatureEnabled(import.meta.env.VITE_FEATURE_YEAR_SUMMARY);
 }

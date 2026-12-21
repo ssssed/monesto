@@ -24,6 +24,52 @@ body {
   background: #f8fafc;
 }
 
+.app-shell--winter {
+  background: linear-gradient(180deg, #f8fafc 0%, #e6f2ff 55%, #f8fafc 100%);
+}
+
+/* Зимний режим: немного снежинок на фоне, только композиторные CSS-анимации. */
+.winter-snowflake {
+  top: 0;
+  animation-name: winter-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+@keyframes winter-snow-fall {
+  0% {
+    transform: translate3d(0, -12vh, 0) rotate(0deg);
+  }
+  33% {
+    transform: translate3d(var(--snow-drift, 14px), 32vh, 0) rotate(120deg);
+  }
+  66% {
+    transform: translate3d(calc(var(--snow-drift, 14px) * -0.6), 72vh, 0)
+      rotate(240deg);
+  }
+  100% {
+    transform: translate3d(0, 112vh, 0) rotate(360deg);
+  }
+}
+
+.brand-logo-snow {
+  animation: winter-logo-twinkle 4.8s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes winter-logo-twinkle {
+  0%,
+  100% {
+    transform: rotate(-8deg) scale(0.94);
+    opacity: 0.8;
+  }
+  50% {
+    transform: rotate(8deg) scale(1.08);
+    opacity: 1;
+  }
+}
+
 .app-scroll {
   height: 100%;
   overflow-x: hidden;
@@ -139,8 +185,15 @@ body::-webkit-scrollbar {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .onboarding-float {
+  .onboarding-float,
+  .brand-logo-snow,
+  .winter-snowflake {
     animation: none;
+  }
+
+  .winter-snowflake {
+    top: var(--snow-top, 20%);
+    transform: none;
   }
 }
 

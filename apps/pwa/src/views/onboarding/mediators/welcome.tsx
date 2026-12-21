@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { ArrowRight, GitBranch, PiggyBank, Wallet } from 'lucide-react';
 
 import { PageTransition } from '@/shared/ui/page-transition';
+import { BrandLogo } from '@/shared/ui/brand-logo';
 import { ROUTES } from '@/shared/config/routes';
 
 const FEATURES = [
@@ -30,9 +31,7 @@ export function Welcome() {
     <PageTransition>
       <main className="mx-auto flex min-h-full w-full max-w-lg flex-col px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-8">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-bold tracking-[0.22em] text-blue-600">
-            MONESTO
-          </p>
+          <BrandLogo className="text-sm font-bold tracking-[0.22em] text-blue-600" />
           <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-600 ring-1 ring-blue-100">
             Шаг 1 из 4
           </span>

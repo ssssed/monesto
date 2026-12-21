@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  getAppDesignMode,
   hasFilledVacationPeriods,
   isBackupBannerEnabled,
+  isWinterDesignEnabled,
   shouldShowVacationBanner,
 } from './features';
 
@@ -46,6 +48,36 @@ describe('shouldShowVacationBanner', () => {
     vi.stubEnv('VITE_FEATURE_VACATION_BANNER', 'false');
     expect(shouldShowVacationBanner([])).toBe(false);
     expect(shouldShowVacationBanner([filledVacation])).toBe(false);
+  });
+});
+
+describe('design mode', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('winter включает зимний режим', () => {
+    vi.stubEnv('VITE_FEATURE_DESIGN_MODE', 'winter');
+    expect(getAppDesignMode()).toBe('winter');
+    expect(isWinterDesignEnabled()).toBe(true);
+  });
+
+  it('halloween — отдельный режим, не зимний', () => {
+    vi.stubEnv('VITE_FEATURE_DESIGN_MODE', 'halloween');
+    expect(getAppDesignMode()).toBe('halloween');
+    expect(isWinterDesignEnabled()).toBe(false);
+  });
+
+  it('пустое или неизвестное значение → default', () => {
+    vi.stubEnv('VITE_FEATURE_DESIGN_MODE', '');
+    expect(getAppDesignMode()).toBe('default');
+    vi.stubEnv('VITE_FEATURE_DESIGN_MODE', 'summer');
+    expect(getAppDesignMode()).toBe('default');
+  });
+
+  it('нормализует пробелы и регистр', () => {
+    vi.stubEnv('VITE_FEATURE_DESIGN_MODE', '  Winter ');
+    expect(getAppDesignMode()).toBe('winter');
   });
 });
 

@@ -1,4 +1,4 @@
-import type { MoneyFlowEntry } from '@/kernel/types';
+import type { ExpenseCategoryId, MoneyFlowEntry } from '@/kernel/types';
 import { createEmptyExpenseEntry } from '@/entities/report';
 
 export interface ExpenseTemplate {
@@ -9,19 +9,21 @@ export interface ExpenseTemplate {
   dueDay: number;
   /** Несколько платежей в месяц (например, продукты раз в неделю). */
   dueDays?: readonly number[];
+  category?: ExpenseCategoryId;
 }
 
 export const EXPENSE_TEMPLATES: readonly ExpenseTemplate[] = [
-  { id: 'rent', name: 'Аренда / ипотека', amountHint: 35_000, dueDay: 5 },
-  { id: 'utilities', name: 'Коммуналка', amountHint: 6_000, dueDay: 10 },
-  { id: 'mobile', name: 'Связь и интернет', amountHint: 1_200, dueDay: 15 },
-  { id: 'transport', name: 'Проезд / бензин', amountHint: 4_000, dueDay: 1 },
-  { id: 'subscriptions', name: 'Подписки', amountHint: 990, dueDay: 20 },
+  { id: 'rent', name: 'Аренда / ипотека', amountHint: 35_000, dueDay: 5, category: 'housing' },
+  { id: 'utilities', name: 'Коммуналка', amountHint: 6_000, dueDay: 10, category: 'utilities' },
+  { id: 'mobile', name: 'Связь и интернет', amountHint: 1_200, dueDay: 15, category: 'utilities' },
+  { id: 'transport', name: 'Проезд / бензин', amountHint: 4_000, dueDay: 1, category: 'transport' },
+  { id: 'subscriptions', name: 'Подписки', amountHint: 990, dueDay: 20, category: 'subscriptions' },
   {
     id: 'food',
     name: 'Продукты',
     amountHint: 18_000,
     dueDay: 7,
+    category: 'food',
     // Продукты — каждые 7 дней: 7, 14, 21 и 28 числа.
     dueDays: [7, 14, 21, 28],
   },
@@ -40,6 +42,7 @@ export function expenseTemplateToEntries(
       amount: String(perPayment),
       dueDay: String(day),
       isOneTime: false,
+      category: template.category ?? null,
     };
   });
 }

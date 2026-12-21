@@ -704,6 +704,7 @@ export function expandExpensesToLines(
           detail: converted.usdNote
             ? `${expense.specific_date} · ${converted.usdNote}`
             : expense.specific_date,
+          category: expense.category ?? null,
         });
       }
       continue;
@@ -734,6 +735,7 @@ export function expandExpensesToLines(
           detail: converted.usdNote
             ? `${expense.due_day}-е · ${converted.usdNote}`
             : `${expense.due_day}-е число`,
+          category: expense.category ?? null,
         });
       }
       cursor.setMonth(cursor.getMonth() + 1);

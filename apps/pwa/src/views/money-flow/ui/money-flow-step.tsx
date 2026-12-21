@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useRef, useState, useCallback, useEffect, useId, type ReactNode } from 'react';
 
+import { BrandLogo } from '@/shared/ui/brand-logo';
 import { SwipeToDelete } from '@/shared/ui/swipe-to-delete';
 import { UndoToast } from '@/shared/ui/undo-toast';
 import { CarryoverEditSheet, CarryoverIncomeCard } from '@/entities/report';
@@ -52,11 +53,13 @@ import { startOfDay } from '@/entities/report';
 import { resolveCarryIn, type CarryInResult } from '@/entities/report';
 import type {
   Asset,
+  ExpenseCategoryId,
   MoneyFlowEntry,
   MoneyFlowCurrency,
   SalaryPaymentDay,
   SalaryTranche
 } from '@/kernel/types';
+import { EXPENSE_CATEGORIES } from '@/entities/expense-category';
 import { EXPENSE_TEMPLATES, mergeExpenseTemplates } from '../lib/templates';
 import { formatRub, formatUsd } from '@/shared/lib/format';
 import { createEmptyExpenseEntry, createEmptyIncomeEntry, entryAmountRub } from '@/entities/report';
@@ -836,6 +839,36 @@ function EntryRow({
               />
             </div>
 
+            {!isIncome ? (
+              <div>
+                <FieldLabel htmlFor={`${fieldId}-category`}>Категория</FieldLabel>
+                <Select
+                  value={entry.category ?? 'none'}
+                  onValueChange={(value) =>
+                    update({
+                      category:
+                        value === 'none' ? null : (value as ExpenseCategoryId)
+                    })
+                  }
+                >
+                  <SelectTrigger
+                    id={`${fieldId}-category`}
+                    className="h-12 border-0 bg-slate-50 shadow-none ring-1 ring-slate-200 focus:bg-white"
+                  >
+                    <SelectValue placeholder="Без категории" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Без категории</SelectItem>
+                    {EXPENSE_CATEGORIES.map((category) => (
+                      <SelectItem key={category.id} value={category.id}>
+                        {category.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
+
             <div className="space-y-3">
               <div>
                 <FieldLabel>Тип</FieldLabel>
@@ -1598,7 +1631,7 @@ export function MoneyFlowStep({
         {onboarding ? (
           <div>
             <div className="mb-4 flex items-center justify-between gap-3">
-              <p className="text-[13px] font-bold tracking-[0.22em] text-blue-600">MONESTO</p>
+              <BrandLogo className="text-[13px] font-bold tracking-[0.22em] text-blue-600" />
               <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-600 ring-1 ring-blue-100">
                 Шаг {mode === 'income' ? '3' : '4'} из 4
               </span>

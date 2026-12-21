@@ -1,6 +1,9 @@
 import { cn } from '@monesto/rune';
 import { useId, type ReactNode } from 'react';
 
+import { getAppDesignMode } from '@/kernel/features';
+import { WinterSnow } from './winter-snow';
+
 const VB_PAD = 14;
 
 type Props = {
@@ -20,17 +23,22 @@ export function Loader({
   className,
 }: Props) {
   const sid = useId().replace(/:/g, '');
+  const winter = getAppDesignMode() === 'winter';
 
   return (
     <div
       className={cn(
         overlay
-          ? 'fixed inset-0 z-[100] flex flex-col items-center justify-center bg-white'
+          ? 'fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-white'
           : 'flex flex-col items-center justify-center',
+        overlay &&
+          winter &&
+          'bg-[linear-gradient(180deg,#f8fafc_0%,#e6f2ff_55%,#f8fafc_100%)]',
         className,
       )}
     >
-      <div className="loader-root flex flex-col items-center gap-7">
+      {overlay && winter ? <WinterSnow /> : null}
+      <div className="loader-root relative z-[1] flex flex-col items-center gap-7">
         <div
           className="relative shrink-0 overflow-visible"
           style={{

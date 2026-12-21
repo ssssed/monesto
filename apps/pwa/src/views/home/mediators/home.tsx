@@ -29,6 +29,7 @@ import {
 
 import { PageTitle } from '@/shared/ui/page-header';
 import { Loader } from '@/shared/ui/loader';
+import { BrandLogo } from '@/shared/ui/brand-logo';
 import {
   ReportCycleSwitcher,
   reportCycleKey,
@@ -268,6 +269,11 @@ export function Home() {
         computeYearSummary({
           assets,
           transactions,
+          incomes,
+          expenses,
+          vacations,
+          birthdays,
+          trackingStartedAt: db.getTrackingStartedAtSync(),
           usdRubRate: rate ?? 82,
         }),
       );
@@ -515,7 +521,7 @@ export function Home() {
   if (!cycles.length) {
     return (
       <main className={shell}>
-        <p className="text-xl font-black tracking-[0.18em] text-blue-600">MONESTO</p>
+        <BrandLogo className="text-xl font-black tracking-[0.18em] text-blue-600" />
         <PageTitle
           title="Нет ближайших выплат"
           subtitle="Проверьте доходы и периоды отпуска в настройках"
@@ -534,7 +540,7 @@ export function Home() {
   if (isReportError(report)) {
     return (
       <main className={shell}>
-        <p className="text-xl font-black tracking-[0.18em] text-blue-600">MONESTO</p>
+        <BrandLogo className="text-xl font-black tracking-[0.18em] text-blue-600" />
         <PageTitle title="Нужна настройка" subtitle={report.message} />
         <Link to={ROUTES.settings.income}>
           <Button className="w-full">Настроить доходы</Button>
@@ -691,7 +697,7 @@ export function Home() {
     <main className={`${shell} space-y-4`}>
       <FadeIn variant="fade">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-xl font-black tracking-[0.18em] text-blue-600">MONESTO</p>
+          <BrandLogo className="text-xl font-black tracking-[0.18em] text-blue-600" />
           <button
             type="button"
             onClick={() => setPlanPeriodsOpen(true)}
